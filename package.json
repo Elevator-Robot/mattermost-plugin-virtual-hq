@@ -1,0 +1,34 @@
+{
+  "name": "elevator-robot-virtual-hq",
+  "version": "1.0.2",
+  "private": true,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Elevator-Robot/mattermost-plugin-virtual-hq.git"
+  },
+  "homepage": "https://github.com/Elevator-Robot/mattermost-plugin-virtual-hq",
+  "bugs": "https://github.com/Elevator-Robot/mattermost-plugin-virtual-hq/issues",
+  "scripts": {
+    "assets": "python3 scripts/art.py",
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test:unit": "tsx --test webapp/test/*.test.ts",
+    "test:browser": "playwright test",
+    "test": "npm run typecheck && npm run test:unit && npm run test:browser",
+    "package": "node scripts/package.mjs"
+  },
+  "dependencies": {
+    "phaser": "^3.90.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.58.0",
+    "@types/node": "^26.6.11",
+    "@types/react": "^18.3.0",
+    "esbuild": "^0.28.2",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.0"
+  }
+}

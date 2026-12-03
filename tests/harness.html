@@ -1,0 +1,21 @@
+<!doctype html><html><head><meta charset="UTF-8"/><title>Virtual HQ test host</title></head><body>
+<button id="open">Virtual HQ</button><button id="ordinary">Ordinary Mattermost action</button><div id="root"></div>
+<script src="/react.js"></script><script src="/react-dom.js"></script>
+<script>
+const listeners=[];
+window.hostState={entities:{channels:{currentChannelId:'channel'},teams:{currentTeamId:'team',teams:{team:{id:'team',name:'elevator-robot',display_name:'Elevator Robot'}}}}};
+window.ws={};
+const store={getState:()=>window.hostState,subscribe:fn=>{listeners.push(fn);return()=>listeners.splice(listeners.indexOf(fn),1)}};
+window.hostNavigate=()=>{window.hostState.entities.channels.currentChannelId='other';listeners.forEach(fn=>fn())};
+window.WebappUtils={browserHistory:{push:path=>{window.lastNavigation=path}}};
+const registry={
+ registerRootComponent:Component=>{window.hostRoot=ReactDOM.createRoot(document.querySelector('#root'));window.hostRoot.render(React.createElement(Component));return'root'},
+ registerMainMenuAction:(_label,fn)=>{window.openOffice=fn;document.querySelector('#open').onclick=fn;return'menu'},
+ registerChannelHeaderButtonAction:()=> 'header',
+ registerWebSocketEventHandler:(name,fn)=>{window.ws[name]=fn},
+ unregisterWebSocketEventHandler:name=>delete window.ws[name],
+ registerReconnectHandler:fn=>window.reconnect=fn,unregisterReconnectHandler:()=>delete window.reconnect,
+ unregisterComponent:id=>{if(id==='root')window.hostRoot.unmount()},
+};
+window.registerPlugin=(_id,plugin)=>{window.plugin=plugin;plugin.initialize(registry,store)};
+</script><script src="/main.js"></script></body></html>

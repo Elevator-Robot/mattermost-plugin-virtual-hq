@@ -1,0 +1,59 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing version tag to build or retry
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    env:
+      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.13'
+      - name: Verify release version
+        run: |
+          node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs';
+          const manifest = JSON.parse(readFileSync('plugin.json'));
+          const pkg = JSON.parse(readFileSync('package.json'));
+          const engine = readFileSync('webapp/src/api.ts', 'utf8');
+          if (process.env.RELEASE_TAG !== `v${manifest.version}` ||
+              pkg.version !== manifest.version ||
+              !engine.includes(`export const VERSION = '${manifest.version}';`)) {
+              throw new Error('Tag, manifest, package, and engine versions must match.');
+          }
+          JS
+      - run: pip install Pillow==13.0.0
+      - run: make setup
+      - run: npx playwright install --with-deps chromium
+      - run: npm run assets && npm run build
+      - run: make test security
+      - run: npm run package
+      - name: Publish only this plugin bundle and checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bundle=$(node -p 'const p=require("./plugin.json"); `dist/${p.id}-${p.version}.tar.gz`')
+          gh release create "$RELEASE_TAG" "$bundle" "$bundle.sha256" --verify-tag --generate-notes --prerelease

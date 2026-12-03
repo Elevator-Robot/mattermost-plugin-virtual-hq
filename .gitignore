@@ -1,0 +1,15 @@
+node_modules/
+dist/
+test-results/
+playwright-report/
+coverage/
+*.log
+*.local
+.env*
+__pycache__/
+*.pyc
+# Local production records are not part of the public plugin.
+docs/DEPLOYMENT.md
+*.pem
+*.key
+.venv/

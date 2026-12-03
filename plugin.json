@@ -1,0 +1,29 @@
+{
+  "id": "com.elevatorrobot.virtual-hq",
+  "name": "Elevator Robot · Virtual HQ",
+  "description": "A private, multiplayer pixel-art office inside Mattermost. No external services or activity tracking.",
+  "version": "1.0.2",
+  "min_server_version": "11.7.0",
+  "icon_path": "assets/icon.svg",
+  "server": {
+    "executables": {
+      "linux-amd64": "server/dist/plugin-linux-amd64",
+      "linux-arm64": "server/dist/plugin-linux-arm64"
+    }
+  },
+  "webapp": {
+    "bundle_path": "webapp/dist/main.js"
+  },
+  "settings_schema": {
+    "header": "Configure layouts, eligibility, desks, rooms, and wardrobe from Virtual HQ → Settings → Administration. Disabling the plugin preserves its data.",
+    "settings": [
+      {
+        "key": "Enabled",
+        "display_name": "Enable Virtual HQ",
+        "type": "bool",
+        "default": true,
+        "help_text": "Master switch. Office access also requires membership in an eligible team and permission to view its members. Guest accounts and bots are excluded."
+      }
+    ]
+  }
+}
