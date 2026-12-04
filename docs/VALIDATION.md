@@ -105,6 +105,14 @@ completion report; credentials never belong in those files.
   final live results are recorded separately in ignored `docs/DEPLOYMENT.md`;
   previously installed release archives are preserved unchanged.
 
+## 1.0.5 camera refinement
+
+- The requested two additional zoom steps change the default from 2× to 2.4×.
+  Overview, manual pan, resumed follow, and zoom controls are unchanged.
+- Camera regressions expect 2.4× on entry and 2.6× after one zoom-in step,
+  including desktop and responsive/reduced-motion coverage.
+- The earlier 1.0.4 archive is retained unchanged, not overwritten.
+
 ## Live checks and honest boundaries
 
 Live tests are opt-in and never run in CI. The API smoke accepts `--team` and

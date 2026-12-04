@@ -252,7 +252,7 @@ for (const mobile of [false,true]) test(`player-follow camera, overview, pan and
         await page.evaluate(({id,data})=>window.ws[`custom_${id}_state`]({data}),{id,data});
         await frames();
     }
-    await expect.poll(async()=>(await rendered())?.zoom).toBeCloseTo(2);
+    await expect.poll(async()=>(await rendered())?.zoom).toBeCloseTo(2.4);
     await expect.poll(centered).toBe(true);
     await page.locator('.erhq-canvas').focus();
     await page.keyboard.down('ArrowDown');
@@ -264,7 +264,7 @@ for (const mobile of [false,true]) test(`player-follow camera, overview, pan and
     await expect.poll(centered).toBe(true);
     await page.getByRole('button',{name:'Zoom in',exact:true}).click();
     await move(15.5,24.5,true);
-    await expect.poll(async()=>(await rendered()).zoom).toBeCloseTo(2.2);
+    await expect.poll(async()=>(await rendered()).zoom).toBeCloseTo(2.6);
     await expect.poll(centered).toBe(true);
     await page.screenshot({path:`dist/office-follow-${mobile?'mobile':'desktop'}.png`});
     await overview(page);

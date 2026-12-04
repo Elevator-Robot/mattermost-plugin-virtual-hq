@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.5
+
+- Make two additional zoom steps the default: 2.4×, with player follow preserved.
+- Retain the earlier 1.0.4 archive unchanged; deploy this version instead.
+
 ## 1.0.4
 
 - Rename the office header to The Office.

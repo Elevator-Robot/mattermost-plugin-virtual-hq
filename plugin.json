@@ -2,7 +2,7 @@
   "id": "com.elevatorrobot.virtual-hq",
   "name": "Elevator Robot · Virtual HQ",
   "description": "A private, multiplayer pixel-art office inside Mattermost. No external services or activity tracking.",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "min_server_version": "11.7.0",
   "icon_path": "assets/icon.svg",
   "server": {

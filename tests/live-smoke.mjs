@@ -70,7 +70,7 @@ try {
     await expect(page.locator('.erhq-canvas canvas')).toBeVisible();
     await expect(office.getByRole('heading',{name:/^The Office/})).toBeVisible();
     expect(await page.evaluate(()=>window.ElevatorRobotHQ?.version)).toBe(expectedVersion);
-    await expect.poll(()=>page.evaluate(()=>window.officeActorZoom)).toBeCloseTo(2);
+    await expect.poll(()=>page.evaluate(()=>window.officeActorZoom)).toBeCloseTo(2.4);
     result.plugin_version=expectedVersion;
     result.checks.push('live registered entry point, authenticated join, engine and all local art loaded');
     await office.getByRole('button',{name:'Fit office map'}).click();
@@ -99,7 +99,7 @@ try {
     })).toBe(true);
     await page.keyboard.up('ArrowDown');
     result.checks.push('real Mattermost WebSocket movement event and directional input');
-    result.checks.push('The Office title, 2x default zoom, and player-follow during movement');
+    result.checks.push('The Office title, 2.4x default zoom, and player-follow during movement');
     await office.getByRole('button',{name:/Customize Character/}).click();
     await expect(office.getByRole('combobox',{name:'Hair',exact:true})).toBeVisible();
     await office.getByRole('button',{name:'Save character'}).click();

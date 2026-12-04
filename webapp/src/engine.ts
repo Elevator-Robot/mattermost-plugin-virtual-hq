@@ -272,7 +272,7 @@ export function createOfficeGame(host: HTMLElement, initial: Snapshot, handlers:
             this.fit = false;
             this.following = true;
             const self = this.actors.get(state.self_id);
-            this.cameras.main.setZoom(2);
+            this.cameras.main.setZoom(2.4);
             if (self) this.cameras.main.centerOn(self.root.x, self.root.y);
             host.focus();
         }

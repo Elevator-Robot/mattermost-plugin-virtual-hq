@@ -33,7 +33,7 @@ closed. **Exit office** returns to the conversation you were viewing.
 - WASD / arrows when the canvas is focused; click/tap empty floor to pathfind.
 - Click a person or object; **E** selects the nearest interactive object.
 - Scroll / ± to zoom; middle/right drag or Space + drag to pan.
-- The camera starts zoomed in and follows your character.
+- The camera starts at 2.4× zoom and follows your character.
 - **◎** resumes player follow; **Office Map** fits the whole floor.
 - Manual panning pauses follow; zoom controls keep following enabled.
 - Touch directional controls and accessible people/room lists are provided.
