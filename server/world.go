@@ -103,15 +103,26 @@ func returnToDesk(o *Office, q *Player) {
 		// Cross-floor travel cannot be walked: arrive at the home floor's elevator first.
 		for _, f := range o.Layout.Floors {
 			if f.ID == d.Floor {
-				q.Floor, q.X, q.Y = d.Floor, f.Spawn.X, f.Spawn.Y
+				arrival, ok := availableArrival(o, q, d.Floor, f.Spawn)
+				if !ok {
+					return
+				}
+				q.Floor, q.X, q.Y = d.Floor, arrival.X, arrival.Y
 			}
 		}
 	}
-	q.path = findPath(o.Layout, q.Floor, Point{q.X, q.Y}, d.Seat)
+	q.path = findOfficePath(o, q, d.Seat)
+	if len(q.path) == 0 {
+		q.path = findPath(o.Layout, q.Floor, Point{q.X, q.Y}, d.Seat)
+	}
 	q.sitAtEnd, q.Posture = true, "returning"
 	if len(q.path) == 0 {
 		// Only malformed/unreachable state should need this safety fallback.
-		q.X, q.Y, q.Posture, q.Direction = d.Seat.X, d.Seat.Y, "sitting", 3
+		if playersClear(o, q, d.Floor, d.Seat, d.Seat) {
+			q.X, q.Y, q.Posture, q.Direction = d.Seat.X, d.Seat.Y, "sitting", 3
+		} else {
+			q.path = []Point{d.Seat}
+		}
 	}
 	o.dirty = true
 }
@@ -131,7 +142,13 @@ func (p *Plugin) advance(o *Office, now time.Time, dt float64) {
 	for _, f := range o.Layout.Floors {
 		blocks[f.ID] = o.Layout.colliders(f.ID)
 	}
-	for _, q := range o.Players {
+	ids := make([]string, 0, len(o.Players))
+	for id := range o.Players {
+		ids = append(ids, id)
+	}
+	slices.Sort(ids)
+	for _, id := range ids {
+		q := o.Players[id]
 		if q.Viewing && now.Sub(q.lastSeen) > 35*time.Second {
 			q.Viewing, q.clientID = false, ""
 			returnToDesk(o, q)
@@ -151,6 +168,10 @@ func (p *Plugin) advance(o *Office, now time.Time, dt float64) {
 			dx, dy = target.X-q.X, target.Y-q.Y
 			dist := math.Hypot(dx, dy)
 			if dist <= speed*dt {
+				if !playersClear(o, q, q.Floor, Point{q.X, q.Y}, target) {
+					replanAroundPlayers(o, q)
+					continue
+				}
 				q.X, q.Y, q.path = target.X, target.Y, q.path[1:]
 				o.dirty = true
 				if len(q.path) == 0 {
@@ -174,15 +195,24 @@ func (p *Plugin) advance(o *Office, now time.Time, dt float64) {
 		}
 		dx, dy = dx/length*speed*dt, dy/length*speed*dt
 		ox, oy := q.X, q.Y
-		if walkableWithBlocks(o.Layout, blocks[q.Floor], q.X+dx, q.Y) {
+		clearX := playersClear(o, q, q.Floor, Point{q.X, q.Y}, Point{q.X + dx, q.Y})
+		if clearX && walkableWithBlocks(o.Layout, blocks[q.Floor], q.X+dx, q.Y) {
 			q.X += dx
 		}
-		if walkableWithBlocks(o.Layout, blocks[q.Floor], q.X, q.Y+dy) {
+		clearY := playersClear(o, q, q.Floor, Point{q.X, q.Y}, Point{q.X, q.Y + dy})
+		if clearY && walkableWithBlocks(o.Layout, blocks[q.Floor], q.X, q.Y+dy) {
 			q.Y += dy
 		}
 		if q.X == ox && q.Y == oy {
-			q.path = nil
+			if !clearX || !clearY {
+				replanAroundPlayers(o, q)
+			} else {
+				q.path = nil
+			}
 			continue
+		}
+		if !clearX || !clearY {
+			replanAroundPlayers(o, q)
 		}
 		q.Direction = direction(dx, dy)
 		if q.Posture != "returning" {
@@ -284,7 +314,7 @@ func (p *Plugin) act(o *Office, q *Player, a Action, now time.Time) error {
 		if !walkable(o.Layout, q.Floor, a.X, a.Y) {
 			return errors.New("that destination is not walkable")
 		}
-		path := findPath(o.Layout, q.Floor, Point{q.X, q.Y}, Point{a.X, a.Y})
+		path := findOfficePath(o, q, Point{a.X, a.Y})
 		if len(path) == 0 {
 			return errors.New("no walkable route to that destination")
 		}
@@ -315,7 +345,7 @@ func (p *Plugin) act(o *Office, q *Player, a Action, now time.Time) error {
 				return errors.New("this seat is occupied")
 			}
 		}
-		path := findPath(o.Layout, q.Floor, Point{q.X, q.Y}, *seat)
+		path := findOfficePath(o, q, *seat)
 		if len(path) == 0 {
 			return errors.New("seat is unreachable")
 		}
@@ -375,7 +405,11 @@ func (p *Plugin) act(o *Office, q *Player, a Action, now time.Time) error {
 		for _, f := range o.Layout.Floors {
 			if f.ID == a.Target {
 				if q.Floor != f.ID {
-					q.Floor, q.X, q.Y = f.ID, f.Spawn.X, f.Spawn.Y
+					arrival, ok := availableArrival(o, q, f.ID, f.Spawn)
+					if !ok {
+						return errors.New("that floor has no unoccupied arrival point")
+					}
+					q.Floor, q.X, q.Y = f.ID, arrival.X, arrival.Y
 				}
 				q.path, q.dx, q.dy, q.Posture = nil, 0, 0, "standing"
 				found = true

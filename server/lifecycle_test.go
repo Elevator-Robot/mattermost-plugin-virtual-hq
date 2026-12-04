@@ -74,20 +74,20 @@ func TestFloorAndSeatingValidation(t *testing.T) {
 	if p.act(o, q, Action{Kind: "floor", Target: "missing"}, now) == nil {
 		t.Fatal("remote elevator interaction accepted")
 	}
-	q.X, q.Y = 27.5, 5.5
+	q.X, q.Y = 13.5, 5.5
 	if p.act(o, q, Action{Kind: "floor", Target: "missing"}, now) == nil {
 		t.Fatal("nonexistent floor accepted")
 	}
 	if err := p.act(o, q, Action{Kind: "floor", Target: "hq"}, now); err != nil {
 		t.Fatal(err)
 	}
-	if q.X != 27.5 || q.Y != 5.5 {
+	if q.X != 13.5 || q.Y != 5.5 {
 		t.Fatal("selecting the current floor should animate without teleporting")
 	}
 	if p.act(o, q, Action{Kind: "sit", Target: "meeting-chair-1"}, now) == nil {
 		t.Fatal("remote seat accepted")
 	}
-	q.X, q.Y = 6.5, 11.5
+	q.X, q.Y = 4.5, 8.5
 	other := o.Players[bob]
 	other.seatID = "meeting-chair-1"
 	other.Posture = "sitting"
@@ -95,7 +95,7 @@ func TestFloorAndSeatingValidation(t *testing.T) {
 		t.Fatal("occupied seat accepted")
 	}
 	other.seatID = ""
-	if err := p.act(o, q, Action{Kind: "walk", X: 9.5, Y: 14.5}, now); err != nil {
+	if err := p.act(o, q, Action{Kind: "walk", X: 9.5, Y: 11.5}, now); err != nil {
 		t.Fatal(err)
 	}
 	if err := p.act(o, q, Action{Kind: "stand"}, now); err != nil {

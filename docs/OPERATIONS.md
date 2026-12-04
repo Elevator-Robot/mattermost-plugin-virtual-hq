@@ -133,7 +133,7 @@ HQ is the safe fallback if a later build fails.
 ## Layout extension
 
 `server/default-office.json` defines rooms, furniture, floor names/spawns, and
-four-column desk expansion rules. `scripts/art.py` generates the original sprites
+two-column desk expansion rules. `scripts/art.py` generates the original sprites
 and animation sheet. No editor is required.
 
 For custom layout additions, retain all assigned desk IDs, add walkable seat
@@ -141,6 +141,15 @@ positions `(desk.x + 1.5, desk.y + 2.5)`, place solids away from entrances, and 
 floor IDs to rooms, objects and desks. Each floor needs a valid spawn and an
 elevator object reachable from its desks. The floor selector derives from JSON.
 Current limits and the single-node constraint must be raised only after testing.
+
+The compact starter begins with four desks in 28×24 tiles. Existing personal
+desk identifiers are retained, even if they are not sequential. Nonsequential
+starter slot order is persisted so expansion/restarts cannot move those desks.
+No spare row is added merely to round out a membership count.
+Administrator-edited layouts are not automatically replaced: back up/export
+them and explicitly apply a compact plan if desired, retaining every assigned
+desk ID. Burgundy woven flooring uses room style `carpet`; older `oak`, `tile`,
+and `slate` materials remain supported.
 
 ## Troubleshooting
 

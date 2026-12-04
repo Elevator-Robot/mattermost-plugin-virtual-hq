@@ -24,6 +24,9 @@ test('preview is loopback-only, clearly marked, and uses synthetic data',async()
     const snapshot=await (await post('/join',{client_id:'test-client'})).json();
     assert.equal(snapshot.self_id,'demo-0');
     assert.equal(snapshot.players.length,4);
+    assert.equal(snapshot.layout.desks.length,4);
+    assert.deepEqual([snapshot.layout.width,snapshot.layout.height],[28,24]);
+    assert.ok(snapshot.layout.rooms.some(r=>r.style==='carpet'));
     assert.ok(snapshot.players.every(p=>p.user_id.startsWith('demo-')));
     assert.equal(snapshot.features.calls,false);
     assert.deepEqual(snapshot.channels,{});
@@ -53,4 +56,46 @@ test('demo customization is in memory and desk return retains the home position'
     const desk=returned.layout.desks.find(d=>d.id===returned.players[0].desk_id);
     assert.equal(returned.players[0].x,desk.seat.x);
     assert.equal(returned.players[0].y,desk.seat.y);
+});
+
+test('preview completes a multi-cell return path instead of stalling on a duplicate goal',async()=>{
+    const client='path-test-client';
+    const start=await(await post('/join',{client_id:client})).json();
+    const home=start.layout.desks.find(d=>d.id===start.players[0].desk_id).seat;
+    const wait=async predicate=>{
+        const deadline=Date.now()+5000;
+        while(Date.now()<deadline) {
+            const state=await(await fetch(origin+path)).json();
+            if(predicate(state.players[0])) return;
+            await new Promise(resolve=>setTimeout(resolve,50));
+        }
+        assert.fail('Demo movement did not finish.');
+    };
+    assert.equal((await post('/action',{client_id:client,kind:'walk',x:home.x+2,y:home.y})).status,200);
+    await wait(p=>Math.abs(p.x-home.x-2)<0.02);
+    assert.equal((await post('/action',{client_id:client,kind:'return'})).status,200);
+    await wait(p=>p.posture==='sitting' && Math.hypot(p.x-home.x,p.y-home.y)<0.02);
+});
+
+test('preview rejects occupied destinations and keyboard movement cannot enter a seated teammate',async()=>{
+    const client='collision-test-client',state=await(await post('/join',{client_id:client})).json();
+    const other=state.players[1];
+    assert.equal((await post('/action',{client_id:client,kind:'walk',x:other.x,y:other.y})).status,400);
+    assert.equal((await post('/action',{client_id:client,kind:'walk',x:other.x,y:other.y+0.9})).status,200);
+    const deadline=Date.now()+7000;
+    let arrived=false;
+    while(Date.now()<deadline) {
+        const s=await(await fetch(origin+path)).json(),p=s.players[0];
+        assert.ok(Math.hypot(p.x-other.x,p.y-other.y)>=0.56-1e-8);
+        if(Math.hypot(p.x-other.x,p.y-other.y-0.9)<0.02) {arrived=true;break;}
+        await new Promise(resolve=>setTimeout(resolve,50));
+    }
+    assert.ok(arrived,'could not approach the seated teammate');
+    for(let i=0;i<8;i++) {
+        assert.equal((await post('/input',{client_id:client,dx:0,dy:-1})).status,200);
+        await new Promise(resolve=>setTimeout(resolve,100));
+        const s=await(await fetch(origin+path)).json(),p=s.players[0];
+        assert.ok(p.y>other.y && Math.hypot(p.x-other.x,p.y-other.y)>=0.56-1e-8);
+    }
+    await post('/input',{client_id:client,dx:0,dy:0});
 });

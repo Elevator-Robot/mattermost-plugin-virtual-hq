@@ -246,10 +246,10 @@ func TestDeskAndCharacterPersistence(t *testing.T) {
 			}
 		}
 		if i == 0 {
-			call(t, p, "POST", "/api/office/"+tid+"/desks", alice, map[string]any{"user_id": alice, "desk_id": 8}, 200)
+			call(t, p, "POST", "/api/office/"+tid+"/desks", alice, map[string]any{"user_id": alice, "desk_id": 4}, 200)
 		}
 	}
-	if p.offices[tid].Players[alice].DeskID != 8 || p.offices[tid].Players[bob].DeskID == 8 {
+	if p.offices[tid].Players[alice].DeskID != 4 || p.offices[tid].Players[bob].DeskID == 4 {
 		t.Fatal("assignment persistence failed")
 	}
 	a.failKV = true
@@ -291,7 +291,7 @@ func TestAuthoritativeMovementReturnAndDisconnect(t *testing.T) {
 	join(t, p, tid, alice, "abcdefghijklmnop")
 	o := p.offices[tid]
 	q := o.Players[alice]
-	q.X, q.Y, q.Posture = 26.5, 14.5, "standing"
+	q.X, q.Y, q.Posture = 14.5, 10.5, "standing"
 	now := time.Now()
 	q.dx, q.dy, q.lastInput = 1, 1, now
 	start := Point{q.X, q.Y}
@@ -321,7 +321,7 @@ func TestAuthoritativeMovementReturnAndDisconnect(t *testing.T) {
 	q.clientID = "abcdefghijklmnop"
 	q.lastSeen = now
 	q.lastActivity = now
-	q.X, q.Y = 26.5, 14.5
+	q.X, q.Y = 14.5, 10.5
 	p.advance(o, now.Add(36*time.Second), 0.1)
 	if q.Viewing || q.Posture != "returning" {
 		t.Fatal("server disconnect timeout failed")
@@ -411,11 +411,11 @@ func TestInteractionsAndEphemeralSpeech(t *testing.T) {
 	if p.act(o, q, Action{Kind: "coffee"}, now.Add(3*time.Second)) == nil {
 		t.Fatal("remote interaction accepted")
 	}
-	q.X, q.Y = 46.5, 5.5
+	q.X, q.Y = 24.5, 5.5
 	if err := p.act(o, q, Action{Kind: "coffee"}, now.Add(3*time.Second)); err != nil {
 		t.Fatal(err)
 	}
-	q.X, q.Y = 38.5, 8.5
+	q.X, q.Y = 20.5, 8.5
 	if err := p.act(o, q, Action{Kind: "sit", Target: "sofa"}, now.Add(6*time.Second)); err != nil {
 		t.Fatal(err)
 	}

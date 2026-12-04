@@ -110,8 +110,10 @@ Stop it with Ctrl+C.
 
 Target: Mattermost **11.7+**, single application node, web and desktop clients.
 Native Mattermost mobile clients do not execute webapp plugins; mobile browsers
-are supported. Current default office expands in four-desk rows up to **48
-eligible members**. Custom layouts support 1–8 floors and up to 200 desks, but the
+are supported. The starter office is **28×24 tiles with four desks**, burgundy
+carpets, and nearby shared spaces. It adds desks only as membership needs them,
+in two-column rows up to **48 eligible members**.
+Custom layouts support 1–8 floors and up to 200 desks, but the
 current bounded roster remains 48 pending load/visibility testing at larger sizes.
 Guests and bots are deliberately excluded to avoid exposing a team-wide roster
 to restricted guest accounts. No attendance reports, location histories,

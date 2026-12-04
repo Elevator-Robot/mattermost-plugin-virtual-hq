@@ -4,19 +4,16 @@ import {readFileSync, readdirSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {transformSync} from 'esbuild';
+import {starterLayout} from './starter-layout.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const id = 'com.elevatorrobot.virtual-hq';
 const api = `/plugins/${id}/api/office/team`;
 const {code} = transformSync(readFileSync(resolve(root, 'webapp/src/world.ts'), 'utf8'), {loader:'ts', format:'esm'});
-const {colliders, canWalk, direction, SPEED} = await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
+const {colliders, canWalk, direction, playerStepClear, SPEED} = await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
 
 export function startPreview(port = 8463) {
-    const layout = JSON.parse(readFileSync(resolve(root, 'server/default-office.json')));
-    layout.desks = Array.from({length:8}, (_, i) => {
-        const x = [4,10,16,22][i%4], y = i<4 ? 20 : 28;
-        return {id:i+1, floor:'hq', x, y, seat:{x:x+1.5, y:y+2.5}};
-    });
+    const layout = starterLayout(4);
     const players = ['Alex','Morgan','Sam','Jules'].map((name, i) => ({
         user_id:`demo-${i}`, username:name.toLowerCase(), name, desk_id:i+1,
         ...layout.desks[i].seat, floor:'hq', direction:3, posture:'sitting',
@@ -38,8 +35,9 @@ export function startPreview(port = 8463) {
     };
     const publish = () => event('state', snapshot());
     const home = () => layout.desks.find(d => d.id===self.desk_id).seat;
+    const clearStep=(from,to)=>playerStepClear(players,self,from,to);
     function routeTo(x, y, sitting = false) {
-        if (!canWalk(layout, blocks, x, y)) throw new Error('Choose an unobstructed floor tile.');
+        if (!canWalk(layout, blocks, x, y) || !clearStep({x,y},{x,y})) throw new Error('Choose an unoccupied floor tile.');
         if (Math.hypot(self.x-x,self.y-y)<0.02) {
             path=[]; input={dx:0,dy:0,at:0}; self.posture=sitting ? 'sitting' : 'standing'; publish(); return;
         }
@@ -48,7 +46,8 @@ export function startPreview(port = 8463) {
         for (let n=0; n<queue.length && !previous.has(goal); n++) {
             const [cx,cy] = queue[n];
             for (const next of [[cx+1,cy],[cx-1,cy],[cx,cy+1],[cx,cy-1]]) {
-                if (!previous.has(key(next)) && canWalk(layout, blocks, next[0]+0.5, next[1]+0.5)) {
+                const point={x:next[0]+0.5,y:next[1]+0.5},from=n===0?self:{x:cx+0.5,y:cy+0.5};
+                if (!previous.has(key(next)) && canWalk(layout, blocks, point.x, point.y) && clearStep(from,key(next)===goal?{x,y}:point)) {
                     previous.set(key(next), key(queue[n])); queue.push(next);
                 }
             }
@@ -58,7 +57,10 @@ export function startPreview(port = 8463) {
         for (let cursor=goal; cursor!==key(start); cursor=previous.get(cursor)) {
             const [cx,cy] = cursor.split(',').map(Number); points.push({x:cx+0.5,y:cy+0.5});
         }
-        path = points.reverse(); path.push({x,y}); sitAtEnd = sitting;
+        path = points.reverse();
+        const last=path.at(-1);
+        if (!last || Math.hypot(last.x-x,last.y-y)>0.001) path.push({x,y});
+        sitAtEnd = sitting;
         input = {dx:0,dy:0,at:0}; self.posture = 'standing';
     }
     const files = new Map([
@@ -173,8 +175,14 @@ export function startPreview(port = 8463) {
         const len=Math.hypot(dx,dy);
         if (!len) return;
         const x=self.x+dx/len*step, y=self.y+dy/len*step;
-        if (canWalk(layout,blocks,x,self.y)) self.x=x;
-        if (canWalk(layout,blocks,self.x,y)) self.y=y;
+        const clearX=clearStep(self,{x,y:self.y});
+        if (clearX && canWalk(layout,blocks,x,self.y)) self.x=x;
+        const clearY=clearStep(self,{x:self.x,y});
+        if (clearY && canWalk(layout,blocks,self.x,y)) self.y=y;
+        if ((!clearX || !clearY) && path.length) {
+            const goal=path.at(-1);
+            try {routeTo(goal.x,goal.y,sitAtEnd);} catch { /* Wait for the obstruction to move. */ }
+        }
         self.direction=direction(dx,dy); self.posture='standing';
         if (path.length && Math.hypot(self.x-path[0].x,self.y-path[0].y)<0.02) {
             path.shift(); if (!path.length && sitAtEnd) self.posture='sitting';

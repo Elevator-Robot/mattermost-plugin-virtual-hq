@@ -52,7 +52,7 @@ def plant(d, x, y, scale=1):
 
 
 # Grain and offset joints make the floors actual pixel tiles, not flat fills.
-for name in ["oak", "slate", "tile"]:
+for name in ["oak", "slate", "tile", "carpet"]:
     im, d = canvas(name, 32, 32)
     if name == "oak":
         box(d, (0,0,31,31), "#c6a078")
@@ -73,6 +73,13 @@ for name in ["oak", "slate", "tile"]:
         for _ in range(18):
             x,y = RNG.randrange(32),RNG.randrange(32)
             d.point((x,y), "#aaab90")
+    elif name == "carpet":
+        box(d, (0,0,31,31), "#713044")
+        for y in range(0,32,4):
+            d.line((0,y,31,y), "#7b384b")
+            for x in range((y//4)%2,32,4):
+                d.point((x,y+1), "#8b4656")
+                d.point((x+1,y+2), "#602b3c")
     else:
         box(d, (0,0,31,31), "#b5a48a")
         for y in (0,16):
@@ -81,14 +88,41 @@ for name in ["oak", "slate", "tile"]:
                 box(d, (x+1,y+1,x+14,y+14), "#ddd0b3")
                 d.line((x+2,y+2,x+13,y+2), "#ece0c3")
 
-im,d = canvas("wall",32,32)
-box(d,(0,0,31,31),C["deep"])
-box(d,(0,0,31,5),"#c1b896")
-box(d,(0,6,31,10),"#9a9c7e")
-box(d,(0,11,31,27),"#477471")
-d.line((0,28,31,28),C["ink"],3)
-d.line((0,10,31,10),"#ded0a7")
-box(d,(0,29,31,31),"#3c5d5d")
+def wall_mask(mask):
+    for a,b,diagonal in ((1,2,16),(2,4,32),(4,8,64),(8,1,128)):
+        if not (mask&a and mask&b):
+            mask &= ~diagonal
+    return mask
+
+
+# Connected, beveled cutaway walls. Highlights/shadows follow exposed edges;
+# no trim is painted across a continuing vertical or horizontal run.
+for mask in sorted({wall_mask(m) for m in range(256)}):
+    im,d = canvas(f"wall_{mask}",32,32)
+    for y in range(32):
+        for x in range(32):
+            n,e,s,w = y+1,32-x,32-y,x+1
+            lit=min(n if not mask&1 else 99,w if not mask&8 else 99)
+            shade=min(e if not mask&2 else 99,s if not mask&4 else 99)
+            for a,b,diagonal,dx,dy,side in (
+                (1,2,16,e,n,"mixed"),(2,4,32,e,s,"shade"),
+                (4,8,64,w,s,"mixed"),(8,1,128,w,n,"lit"),
+            ):
+                if mask&a and mask&b and not mask&diagonal:
+                    distance=max(dx,dy)
+                    if side=="lit" or (side=="mixed" and dx>dy):
+                        lit=min(lit,distance)
+                    else:
+                        shade=min(shade,distance)
+            color="#778d7a"
+            if min(lit,shade)==1:
+                color="#354f46"
+            elif shade<=6 and shade<=lit:
+                color="#426456" if shade<5 else "#607c67"
+            elif lit<=5:
+                color="#ddd0a6" if lit<4 else "#b7b594"
+            d.point((x,y),color)
+sprites["wall"]=sprites["wall_0"]
 
 im,d=canvas("desk",96,64)
 panel(d,4,10,88,46,"#c58e5b","#e7b779","#966c4c")
@@ -193,13 +227,13 @@ for x in range(71,92,4):
     d.line((x,54,x,57),"#eae0c3")
 
 im,d=canvas("rug",224,128)
-box(d,(0,0,223,127),"#855c50")
-box(d,(5,5,218,122),"#dec6a0")
-box(d,(9,9,214,118),"#9b6755")
-box(d,(13,13,210,114),"#b47f66")
+box(d,(0,0,223,127),"#492737")
+box(d,(5,5,218,122),"#c4a475")
+box(d,(9,9,214,118),"#59283b")
+box(d,(13,13,210,114),"#783347")
 for y in range(18,115,9):
     for x in range(18,210,12):
-        d.line((x,y,x+3,y+3,x+6,y),"#d9bc92")
+        d.line((x,y,x+3,y+3,x+6,y),"#b5787b")
 for x in (42,88,134,180):
     d.polygon([(x,43),(x+17,63),(x,83),(x-17,63)],fill="#e0c49c")
     d.polygon([(x,51),(x+10,63),(x,75),(x-10,63)],fill="#798774")

@@ -6,7 +6,7 @@ completion report; credentials never belong in those files.
 
 ## Current results · 2026-12-03
 
-- Passed: **18 Go tests** with the race detector; `go vet`.
+- Passed: **22 Go tests** with the race detector; `go vet`.
 - Passed: **2 TypeScript unit tests**, **8 Python deployment/transport tests**,
   **3 local-preview transport tests**, and **9 Chromium integration scenarios**
   using the real Phaser renderer.
@@ -112,6 +112,70 @@ completion report; credentials never belong in those files.
 - Camera regressions expect 2.4× on entry and 2.6× after one zoom-in step,
   including desktop and responsive/reduced-motion coverage.
 - The earlier 1.0.4 archive is retained unchanged, not overwritten.
+
+## 1.0.6 compact office
+
+- Starter geometry is 28×24 tiles (68% less floor area) with four desks, burgundy
+  woven carpet, wine-red rugs, and a workstation runner.
+- Server tests cover routes to all desks/shared interactions, exact growth to
+  membership count, legacy identifier/position persistence across restart,
+  preservation of administrator layouts, and safe handling of migration-write
+  failure.
+- Preview and browser fixtures share the actual starter geometry. Browser
+  assertions check four desks, the reduced footprint, and rendered burgundy
+  carpet pixels, alongside existing movement, furniture and camera regressions.
+- This version is a local preview until separately deployed and live-verified.
+  Earlier release artifacts and the production installation are preserved.
+- Connected wall artwork has 47 topology-aware variants, with unit/image tests
+  for continuous runs, matching corners, deduplicated joins and clear doorways.
+- Three screenshot-based iterations replaced striped walls, redundant inter-room
+  passages and the outer circulation ring with shared partitions. Actual
+  overview, wall close-up, workspace and mobile images in
+  `dist/visual-review/walls-pass-3/` were opened and qualitatively reviewed.
+- Camera bounds take priority over player centering near walls. Minimum zoom uses
+  the larger viewport/map ratio, so differing aspect ratios crop the map rather
+  than expose exterior space. Browser regressions exercise corner movement,
+  repeated button/wheel zoom-out, panning and resizing on desktop and touch.
+- Removed sidebar/reception copy is absent from current source and tests, with
+  unused banner/card CSS removed. Earlier archives/history remain unchanged.
+- Clicking the current character opens its action wheel directly. The separate
+  self-selection button is removed; desktop-click and touch-tap regressions cover
+  direct selection, reactions and restored movement focus.
+- Map target clicks choose reachable adjacent tiles and defer the target panel
+  until authoritative and rendered arrival. Movement keys, another map click,
+  or another action cancel the pending interaction; invalid or changed targets
+  do not open remotely. Unit/browser tests cover adjacency, blocked destinations,
+  deferred opening and manual cancellation. An actual localhost demo click
+  walked from the desks to coffee before opening its panel, with no JS errors;
+  `dist/visual-review/walk-before-panel.png` was opened and reviewed.
+- Hover previews identify all clickable map target types before walking. A real
+  Phaser browser regression covers furniture, room signs, desks and characters,
+  verifies hover emits no action or panel opening, and checks tooltip bounds,
+  pointer-exit cleanup and teardown.
+- Context actions now live in an on-map radial wheel rather than a sidebar
+  panel. The click's viewport position is retained through the approach, then
+  clamped within the map. Profile/room information, people, customization and
+  administration remain available separately. Reactions use an emoji submenu;
+  opening either menu sends no reaction/call/action automatically.
+- Desktop and actual touch-input browser regressions exercise submenu/back,
+  reaction dispatch, keyboard focus/arrows, Escape/outside dismissal, resize
+  clamping and no click-through into Phaser. Desktop/mobile wheel and emoji
+  screenshots were opened and qualitatively reviewed in `dist/office-wheel-*`.
+- Same-floor collision uses a 0.56-tile feet-level separation and swept movement
+  tests, including final waypoint snaps. Standing, seated and offline avatars
+  block movement; different floors do not. Routes account for players and replan
+  or wait when a new obstruction appears. Legacy overlaps allow moving apart.
+  Server tests cover manual movement, head-on motion, waypoint tunneling,
+  rerouting, occupied goals and safe floor-arrival positions. Matching client
+  unit tests and an actual preview simulation test cover the same behavior.
+- Rounded message/emoji bubbles retain six-second expiration and constant screen
+  size, with a border, subtle shadow and character-directed tail. Actual renderer
+  screenshots `dist/office-bubble-speech.png` and `dist/office-bubble-reaction.png`
+  were opened and reviewed; the browser test verifies text reaches the renderer.
+- Keyboard-only coverage verifies C/F1 self selection, entering Customize through
+  the wheel, M/O toggles, Enter chat focus, typing guards, Escape to movement and
+  continued arrow-key input. Bindings follow WoW's character/map/social/chat
+  conventions; existing WASD/arrow movement and E interaction remain unchanged.
 
 ## Live checks and honest boundaries
 

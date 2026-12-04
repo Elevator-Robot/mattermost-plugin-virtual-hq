@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"sort"
 )
 
 //go:embed default-office.json
@@ -20,19 +21,54 @@ var objectKinds = map[string]bool{
 func starterLayout(count int) Layout {
 	var l Layout
 	_ = json.Unmarshal(defaultOffice, &l)
-	if count < 8 {
-		count = 8
+	if count < 4 {
+		count = 4
 	}
 	rows := (count + len(l.Expansion.Columns) - 1) / len(l.Expansion.Columns)
 	extra := max(0, rows-2) * l.Expansion.RowStep
 	l.Height += extra
 	l.Rooms[3].H += extra
-	for i := range rows * len(l.Expansion.Columns) {
+	for i := range count {
 		x := l.Expansion.Columns[i%len(l.Expansion.Columns)]
 		y := l.Expansion.StartY + (i/len(l.Expansion.Columns))*l.Expansion.RowStep
 		l.Desks = append(l.Desks, Desk{ID: i + 1, Floor: "hq", X: x, Y: y, Seat: Point{float64(x) + 1.5, float64(y) + 2.5}})
 	}
 	return l
+}
+
+// Keep assigned identifiers when fitting an older starter office into the new
+// compact plan. Empty placeholder IDs may change; employee ownership never does.
+func fitStarterDeskIDs(l *Layout, assignments map[string]int, active map[string]bool) bool {
+	required, present := map[int]bool{}, map[int]bool{}
+	for uid, id := range assignments {
+		if active[uid] && id > 0 {
+			required[id] = true
+		}
+	}
+	for _, d := range l.Desks {
+		present[d.ID] = true
+	}
+	missing := []int{}
+	for id := range required {
+		if !present[id] {
+			missing = append(missing, id)
+		}
+	}
+	sort.Ints(missing)
+	if len(missing) > 0 {
+		l.Desks = append([]Desk(nil), l.Desks...)
+	}
+	for _, id := range missing {
+		for i := len(l.Desks) - 1; i >= 0; i-- {
+			if !required[l.Desks[i].ID] {
+				delete(present, l.Desks[i].ID)
+				l.Desks[i].ID = id
+				present[id] = true
+				break
+			}
+		}
+	}
+	return len(missing) > 0
 }
 
 // Walls are derived from JSON room boundaries. Every entrance is three tiles wide.
@@ -94,8 +130,14 @@ func walkableWithBlocks(l Layout, blocks []Object, x, y float64) bool {
 }
 
 func findPath(l Layout, floor string, start, goal Point) []Point {
+	return findPathChecking(l, floor, start, goal, nil)
+}
+
+func findPathChecking(l Layout, floor string, start, goal Point, extra func(Point, Point) bool) []Point {
 	blocks := l.colliders(floor)
-	clear := func(x, y float64) bool { return walkableWithBlocks(l, blocks, x, y) }
+	clear := func(x, y float64) bool {
+		return walkableWithBlocks(l, blocks, x, y) && (extra == nil || extra(Point{x, y}, Point{x, y}))
+	}
 	sx, sy := int(start.X), int(start.Y)
 	gx, gy := int(goal.X), int(goal.Y)
 	if !clear(goal.X, goal.Y) {
@@ -103,6 +145,9 @@ func findPath(l Layout, floor string, start, goal Point) []Point {
 	}
 	startID, goalID := sy*l.Width+sx, gy*l.Width+gx
 	if startID == goalID {
+		if extra != nil && !extra(start, goal) {
+			return nil
+		}
 		return []Point{goal}
 	}
 	queue := []int{startID}
@@ -135,6 +180,16 @@ func findPath(l Layout, floor string, start, goal Point) []Point {
 			if _, ok := previous[next]; ok || !clear(float64(nx)+0.5, float64(ny)+0.5) {
 				continue
 			}
+			from, to := Point{float64(x) + 0.5, float64(y) + 0.5}, Point{float64(nx) + 0.5, float64(ny) + 0.5}
+			if id == startID {
+				from = start
+			}
+			if next == goalID {
+				to = goal
+			}
+			if extra != nil && !extra(from, to) {
+				continue
+			}
 			previous[next] = id
 			queue = append(queue, next)
 		}
@@ -155,14 +210,18 @@ func validateLayout(l Layout) error {
 	}
 	rooms := map[string]bool{}
 	for _, r := range l.Rooms {
-		if !slug(r.ID) || rooms[r.ID] || !floors[r.Floor] || r.X < 1 || r.Y < 1 || r.W < 5 || r.H < 5 || r.X+r.W >= l.Width || r.Y+r.H >= l.Height || len(r.Name) > 80 || (r.Style != "oak" && r.Style != "tile" && r.Style != "slate") || (r.Door != "top" && r.Door != "bottom") {
+		if !slug(r.ID) || rooms[r.ID] || !floors[r.Floor] || r.X < 0 || r.Y < 0 || r.W < 5 || r.H < 5 || r.X+r.W > l.Width || r.Y+r.H > l.Height || len(r.Name) > 80 || (r.Style != "oak" && r.Style != "tile" && r.Style != "slate" && r.Style != "carpet") || (r.Door != "top" && r.Door != "bottom") {
 			return fmt.Errorf("invalid room %q", r.ID)
 		}
 		rooms[r.ID] = true
 	}
 	objects := map[string]bool{}
 	for _, o := range l.Objects {
-		if !slug(o.ID) || objects[o.ID] || !objectKinds[o.Kind] || !floors[o.Floor] || !finiteRect(o.X, o.Y, o.W, o.H, l) || o.BlockH < 0 || o.BlockH > o.H || len(o.Label) > 120 || (o.Room != "" && !rooms[o.Room]) {
+		rect := finiteRect(o.X, o.Y, o.W, o.H, l)
+		if o.Kind == "window" && !o.Solid {
+			rect = o.X >= 0 && o.Y >= 0 && o.W > 0 && o.H > 0 && o.X+o.W <= float64(l.Width) && o.Y+o.H <= float64(l.Height)
+		}
+		if !slug(o.ID) || objects[o.ID] || !objectKinds[o.Kind] || !floors[o.Floor] || !rect || o.BlockH < 0 || o.BlockH > o.H || len(o.Label) > 120 || (o.Room != "" && !rooms[o.Room]) {
 			return fmt.Errorf("invalid object %q", o.ID)
 		}
 		objects[o.ID] = true

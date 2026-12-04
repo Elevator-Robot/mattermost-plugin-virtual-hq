@@ -86,15 +86,15 @@ def main():
         except RuntimeError as e:
             assert "HTTP 400" in str(e)
         result["checks"].append("invalid authoritative movement intent rejected")
-        walk(46.5,5.5);act("coffee")
+        walk(24.5,5.5);act("coffee")
         result["checks"].append("live collision-aware pathfinding to coffee and validated coffee interaction")
-        walk(38.5,7.5);act("sit",target="sofa")
+        walk(21.5,7.5);act("sit",target="sofa")
         until(lambda p:p["posture"]=="sitting",5)
         act("stand")
         result["checks"].append("live sofa seating and standing")
-        walk(27.5,5.5);act("floor",target="hq")
+        walk(13.5,5.5);act("floor",target="hq")
         q=own(snapshot())
-        assert abs(q["x"]-27.5)<0.02 and abs(q["y"]-5.5)<0.02
+        assert abs(q["x"]-13.5)<0.02 and abs(q["y"]-5.5)<0.02
         result["checks"].append("elevator validates proximity and current-floor selection without teleporting")
         act("return")
         home=next(d for d in state["layout"]["desks"] if d["id"]==own(state)["desk_id"])

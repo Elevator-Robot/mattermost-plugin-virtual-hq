@@ -1,5 +1,6 @@
 import {test,expect} from '@playwright/test';
-import {readFileSync,mkdirSync} from 'node:fs';
+import {mkdirSync} from 'node:fs';
+import {starterLayout} from '../scripts/starter-layout.mjs';
 const id='com.elevatorrobot.virtual-hq';
 async function overview(page) {
     await page.getByRole('button',{name:'Fit office map'}).click();
@@ -10,9 +11,24 @@ async function overview(page) {
         requestAnimationFrame(next);
     }));
 }
+async function arriveAtClickedTarget(page,data,calls,previousWalks=0) {
+    await expect.poll(()=>calls.filter(c=>c.body?.kind==='walk').length).toBeGreaterThan(previousWalks);
+    const goal=calls.findLast(c=>c.body?.kind==='walk').body;
+    Object.assign(data.players[0],{x:goal.x,y:goal.y,posture:'standing'});
+    data.sequence++;
+    await page.evaluate(({id,data})=>window.ws[`custom_${id}_state`]({data}),{id,data});
+}
+async function clickSelf(page,data,touch=false) {
+    await page.getByRole('button',{name:'Center on my character',exact:true}).click();
+    await page.evaluate(()=>new Promise(resolve=>{let n=0;function frame(){if(++n===4)resolve();else requestAnimationFrame(frame);}requestAnimationFrame(frame);}));
+    const box=await page.locator('.erhq-canvas canvas').boundingBox(),p=data.players[0],l=data.layout;
+    const zoom=Math.max(2.4,box.width/(l.width*32),box.height/(l.height*32));
+    const screen=(value,size,extent)=>Math.max(size-(extent-value)*32*zoom,Math.min(size/2,value*32*zoom));
+    const x=box.x+screen(p.x,box.width,l.width),y=box.y+screen(p.y,box.height,l.height)-20*zoom;
+    if(touch) await page.touchscreen.tap(x,y); else await page.mouse.click(x,y);
+}
 function snapshot() {
-    const layout=JSON.parse(readFileSync('server/default-office.json','utf8'));
-    layout.desks=Array.from({length:8},(_,i)=>({id:i+1,floor:'hq',x:[4,10,16,22][i%4],y:i<4?20:28,seat:{x:[4,10,16,22][i%4]+1.5,y:(i<4?20:28)+2.5}}));
+    const layout=starterLayout(4);
     return {team_id:'team',self_id:'alice',admin:true,sequence:1,server_time:Date.now(),inactivity_seconds:300,
         features:{speech:true,reactions:true,calls:true},accessories:[0,1,2,3],channels:{project:{id:'project-channel',name:'Brain in Cup'}},layout,
         players:['alice','bob','charlie','dana'].map((name,i)=>({user_id:name,name:name[0].toUpperCase()+name.slice(1),username:name,desk_id:i+1,
@@ -45,11 +61,19 @@ async function setup(page, {denyFirstJoin=false}={}) {
     await page.getByRole('button',{name:'Virtual HQ',exact:true}).click();
     await expect(page.locator('.erhq-loading')).toBeHidden({timeout:30000});
     await expect(page.locator('.erhq-canvas canvas')).toBeVisible();
+    await expect(page.locator('.erhq-loading')).toBeHidden({timeout:30000});
     return {data,calls,errors};
 }
 test('real Phaser office renders, moves, customizes and cleans up',async({page})=>{
-    const {calls,errors}=await setup(page);
+    const {data,calls,errors}=await setup(page);
     await expect(page.getByRole('heading',{name:/^The Office/})).toBeVisible();
+    await expect(page.locator('.erhq-panel-body').getByRole('heading',{name:'People',exact:true})).toBeVisible();
+    await expect(page.locator('.erhq-panel-body svg')).toHaveCount(0);
+    await expect(page.getByRole('button',{name:'Center on me',exact:true})).toHaveCount(0);
+    await clickSelf(page,data);
+    await expect(page.getByRole('menu',{name:'Actions for Alice'})).toBeVisible();
+    await expect(page.getByRole('menuitem',{name:'Stand up',exact:true})).toBeVisible();
+    await expect(page.getByRole('menuitem',{name:'Send direct message',exact:true})).toHaveCount(0);
     await page.getByRole('button',{name:'Center on my character'}).click();
     await page.locator('.erhq-canvas').focus();
     await page.keyboard.down('ArrowDown');
@@ -75,17 +99,35 @@ test('real Phaser office renders, moves, customizes and cleans up',async({page})
 test('multiplayer events, temporary bubbles, people and direct messages',async({page})=>{
     const {data,calls,errors}=await setup(page);
     await page.evaluate(({id,data})=>{
-        data.players[1].x=27.5;data.players[1].y=14.5;data.sequence++;
+        data.players[1].x=14.5;data.players[1].y=10.5;data.sequence++;
         window.ws[`custom_${id}_state`]({data});
     },{id,data});
-    await page.getByLabel('Office bubble · disappears in 6s').fill('Hello from the workshop');
-    await page.getByRole('button',{name:'Send temporary office bubble'}).click();
+    await page.getByLabel('Disappears in 6s').fill('Hello from the workshop');
+    await page.getByRole('button',{name:'Send temporary message'}).click();
     await expect(page.getByRole('status').filter({hasText:'Alice: Hello from the workshop'})).toBeVisible();
     await page.getByRole('button',{name:/Online Users/}).click();
     await page.getByRole('button',{name:/Bob.*away/}).click();
-    await page.getByRole('button',{name:'Send direct message'}).click();
+    await page.getByRole('menuitem',{name:'Send direct message'}).click();
     await expect.poll(()=>page.evaluate(()=>window.lastNavigation)).toBe('/elevator-robot/messages/@bob');
     expect(calls.some(c=>c.body?.kind==='speech')).toBe(true);
+    expect(errors).toEqual([]);
+});
+test('rounded message and emoji bubbles render with a character-directed tail',async({page})=>{
+    await page.addInitScript(()=>{
+        window.bubbleText=[];
+        const original=CanvasRenderingContext2D.prototype.fillText;
+        CanvasRenderingContext2D.prototype.fillText=function(text,...args) {window.bubbleText.push(String(text));return original.call(this,text,...args);};
+    });
+    const {data,errors}=await setup(page);
+    for(const [kind,text] of [['speech','Hello from the office!'],['reaction','👋']]) {
+        await page.evaluate(({id,user,kind,text})=>window.ws[`custom_${id}_social`]({data:{
+            team_id:'team',user_id:user,kind,text,expires_at:Date.now()+6000,
+        }}),{id,user:data.self_id,kind,text});
+        await expect(page.getByRole('status').filter({hasText:`Alice: ${text}`})).toBeVisible();
+        await expect.poll(()=>page.evaluate(text=>window.bubbleText.includes(text),text)).toBe(true);
+        await page.evaluate(()=>new Promise(resolve=>{let n=0;function frame(){if(++n===4)resolve();else requestAnimationFrame(frame);}requestAnimationFrame(frame);}));
+        await page.screenshot({path:`dist/office-bubble-${kind}.png`});
+    }
     expect(errors).toEqual([]);
 });
 test('administrator configuration and keyboard-safe host navigation',async({page})=>{
@@ -97,6 +139,44 @@ test('administrator configuration and keyboard-safe host navigation',async({page
     await expect.poll(()=>calls.findLast(c=>c.path.endsWith('/api/admin') && c.method==='POST')?.body.inactivity_seconds).toBe(480);
     await page.evaluate(()=>window.hostNavigate());
     await expect(page.locator('.erhq')).toHaveCount(0);
+    expect(errors).toEqual([]);
+});
+test('WoW-style character, self-target, map, social and chat shortcuts work without stealing typing',async({page})=>{
+    const {calls,errors}=await setup(page);
+    await page.locator('.erhq-canvas').focus();
+    await page.keyboard.press('c');
+    await expect(page.getByRole('menu',{name:'Actions for Alice'})).toBeVisible();
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByRole('menuitem',{name:'Customize character'})).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('button',{name:'Save character'})).toBeVisible();
+    await expect.poll(()=>page.locator('.erhq-panel-body').evaluate(node=>node.contains(document.activeElement))).toBe(true);
+    await page.locator('.erhq-canvas').focus();
+    await page.keyboard.press('F1');
+    await expect(page.getByRole('menu',{name:'Actions for Alice'})).toBeVisible();
+    await page.keyboard.press('c');
+    await expect(page.getByRole('menu')).toHaveCount(0);
+    await expect(page.locator('.erhq-canvas')).toBeFocused();
+    await page.keyboard.press('m');
+    await expect(page.getByRole('heading',{name:'Around the workshop'})).toBeVisible();
+    await page.keyboard.press('m');
+    await expect(page.getByRole('heading',{name:'People',exact:true})).toBeVisible();
+    await page.keyboard.press('o');
+    await expect(page.getByText('3 online · 1 viewing the office')).toBeVisible();
+    await page.keyboard.press('o');
+    await page.keyboard.press('Enter');
+    const message=page.getByLabel('Disappears in 6s');
+    await expect(message).toBeFocused();
+    await page.keyboard.type('c m o are just letters');
+    await expect(message).toHaveValue('c m o are just letters');
+    await expect(page.getByRole('menu')).toHaveCount(0);
+    await page.keyboard.press('Enter');
+    await expect.poll(()=>calls.some(c=>c.body?.kind==='speech' && c.body.text==='c m o are just letters')).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.erhq-canvas')).toBeFocused();
+    await page.keyboard.down('ArrowDown');
+    await expect.poll(()=>calls.some(c=>c.path.endsWith('/input') && c.body.dy===1)).toBe(true);
+    await page.keyboard.up('ArrowDown');
     expect(errors).toEqual([]);
 });
 test('responsive touch view and reconnect handler',async({page})=>{
@@ -133,37 +213,176 @@ test('disabled office remains administrable and can be re-entered',async({page})
     await expect(page.locator('.erhq-canvas canvas')).toBeVisible();
 });
 test('pixel furniture hit targets, coffee, seating and actual elevator animation',async({page})=>{
+    await page.setViewportSize({width:1400,height:1200});
     const {data,calls,errors}=await setup(page);
     await overview(page);
     const box=await page.locator('.erhq-canvas canvas').boundingBox();
-    const zoom=Math.min(box.width/(data.layout.width*32+48),box.height/(data.layout.height*32+48));
+    const zoom=Math.max(box.width/(data.layout.width*32),box.height/(data.layout.height*32));
     const point=(x,y)=>({x:box.x+box.width/2+(x-data.layout.width/2)*32*zoom,y:box.y+box.height/2+(y-data.layout.height/2)*32*zoom});
     async function move(x,y) {
         data.players[0].x=x;data.players[0].y=y;data.players[0].posture='standing';data.sequence++;
         await page.evaluate(({id,data})=>window.ws[`custom_${id}_state`]({data}),{id,data});
     }
-    await move(27.5,5.5);
-    const elevator=point(27,3.25);await page.mouse.click(elevator.x,elevator.y);
-    const floorButton=page.getByRole('button',{name:'01 · Headquarters · you are here'});
+    await move(13.5,5.5);
+    const elevator=point(13.5,1.5);await page.mouse.click(elevator.x,elevator.y);
+    const floorButton=page.getByRole('menuitem',{name:'01 · Headquarters · you are here'});
+    await expect(floorButton).toHaveCount(0);
+    await arriveAtClickedTarget(page,data,calls);
     await expect(floorButton).toBeEnabled();
-    const topLeft=point(25.1,2.8),bottomRight=point(28.5,4.7);
+    const topLeft=point(12.1,0.8),bottomRight=point(14.8,2.4);
     const clip={x:topLeft.x,y:topLeft.y,width:bottomRight.x-topLeft.x,height:bottomRight.y-topLeft.y};
     const before=await page.screenshot({clip});
     await floorButton.click();
     await expect.poll(async()=>!(await page.screenshot({clip})).equals(before)).toBe(true);
     expect(calls.some(c=>c.body?.kind==='floor' && c.body.target==='hq')).toBe(true);
-    await move(46.5,5.5);
-    const coffee=point(46,3.5);await page.mouse.click(coffee.x,coffee.y);
-    await page.getByRole('button',{name:'Brew a pixel coffee ☕'}).click();
+    await move(24.5,5.5);
+    await overview(page);
+    const previousWalks=calls.filter(c=>c.body?.kind==='walk').length;
+    const coffee=point(24,2.25);await page.mouse.click(coffee.x,coffee.y);
+    await arriveAtClickedTarget(page,data,calls,previousWalks);
+    await page.getByRole('menuitem',{name:'Brew a pixel coffee ☕'}).click();
     expect(calls.some(c=>c.body?.kind==='coffee')).toBe(true);
-    await move(38.5,8.5);
-    const sofa=point(37,6.4);await page.mouse.click(sofa.x,sofa.y);
-    await page.getByRole('button',{name:'Take a seat',exact:true}).click();
+    await move(21.5,7.5);
+    await overview(page);
+    const sofa=point(20.5,6.25);await page.mouse.click(sofa.x,sofa.y);
+    await page.getByRole('menuitem',{name:'Take a seat',exact:true}).click();
     expect(calls.some(c=>c.body?.kind==='sit' && c.body.target==='sofa')).toBe(true);
     expect(errors).toEqual([]);
 });
 
+test('walking to a clicked target defers its panel and manual movement cancels it',async({page})=>{
+    await page.setViewportSize({width:1400,height:1200});
+    const {data,calls,errors}=await setup(page);
+    await overview(page);
+    const box=await page.locator('.erhq-canvas canvas').boundingBox();
+    const zoom=Math.max(box.width/(data.layout.width*32),box.height/(data.layout.height*32));
+    const point=(x,y)=>({x:box.x+box.width/2+(x-data.layout.width/2)*32*zoom,y:box.y+box.height/2+(y-data.layout.height/2)*32*zoom});
+    const elevator=point(13.5,1.5);
+    await page.mouse.click(elevator.x,elevator.y);
+    await expect.poll(()=>calls.some(c=>c.body?.kind==='walk')).toBe(true);
+    const floorButton=page.getByRole('menuitem',{name:'01 · Headquarters · you are here'});
+    await expect(floorButton).toHaveCount(0);
+    await page.locator('.erhq-canvas').focus();
+    await page.keyboard.press('ArrowDown');
+    await arriveAtClickedTarget(page,data,calls);
+    await overview(page); // Let several actual renderer frames process the arrival.
+    await expect(floorButton).toHaveCount(0);
+    // Clicking again while already beside the target needs no extra walk.
+    await page.mouse.click(elevator.x,elevator.y);
+    await expect(floorButton).toBeVisible();
+    expect(calls.filter(c=>c.body?.kind==='walk')).toHaveLength(1);
+    expect(errors).toEqual([]);
+});
+
+test('all map target types show hover previews without walking or opening panels',async({page})=>{
+    await page.setViewportSize({width:1400,height:1200});
+    const {data,calls,errors}=await setup(page);
+    await overview(page);
+    const box=await page.locator('.erhq-canvas canvas').boundingBox();
+    const zoom=Math.max(box.width/(data.layout.width*32),box.height/(data.layout.height*32));
+    const point=(x,y)=>({x:box.x+box.width/2+(x-data.layout.width/2)*32*zoom,y:box.y+box.height/2+(y-data.layout.height/2)*32*zoom});
+    const desk=data.layout.desks[0],self=data.players[0];
+    const targets=[
+        {x:13.5,y:1.5,label:'Elevator · choose a floor'},
+        {x:24,y:2.25,label:'Coffee · freshly brewed pixels'},
+        {x:6.5,y:9.5,label:'THE BOARDROOM'},
+        {x:desk.x+0.3,y:desk.y+1.2,label:'Desk · Alice'},
+        {x:self.x,y:self.y-0.65,label:'Alice'},
+    ];
+    const before=calls.filter(c=>c.path.endsWith('/action')).length;
+    for(const target of targets) {
+        const p=point(target.x,target.y);
+        await page.mouse.move(p.x,p.y);
+        await expect(page.getByRole('tooltip')).toHaveText(target.label);
+        if(target===targets[0]) await page.screenshot({path:'dist/office-hover-preview.png'});
+        const tooltip=await page.getByRole('tooltip').boundingBox();
+        expect(tooltip.x).toBeGreaterThanOrEqual(box.x);
+        expect(tooltip.x+tooltip.width).toBeLessThanOrEqual(box.x+box.width+1);
+        expect(tooltip.y+tooltip.height).toBeLessThanOrEqual(box.y+box.height+1);
+        await expect(page.locator('.erhq-panel-body').getByRole('heading',{name:'People',exact:true})).toBeVisible();
+    }
+    expect(calls.filter(c=>c.path.endsWith('/action'))).toHaveLength(before);
+    await page.mouse.move(box.x+2,box.y+2);
+    await expect(page.getByRole('tooltip')).toHaveCount(0);
+    await page.getByRole('button',{name:'Exit office'}).click();
+    await expect(page.locator('.erhq-target-preview')).toHaveCount(0);
+    expect(errors).toEqual([]);
+});
+
+for(const mobile of [false,true]) test.describe(`context wheel ${mobile?'touch':'desktop'}`,()=>{
+    test.use({viewport:mobile?{width:430,height:932}:{width:1400,height:1200},hasTouch:mobile});
+    test('context actions and emoji submenu stay in bounds and dismiss cleanly',async({page})=>{
+        const {data,calls,errors}=await setup(page);
+        await expect(page.locator('.erhq-reactions')).toHaveCount(0);
+        const openSelf=()=>clickSelf(page,data,mobile);
+        await openSelf();
+        const wheel=page.getByRole('menu',{name:'Actions for Alice'});
+        await expect(wheel).toBeVisible();
+        const before=calls.filter(c=>c.path.endsWith('/action')).length;
+        async function withinMap() {
+            const map=await page.locator('.erhq-canvas').boundingBox(),box=await page.getByRole('menu').boundingBox();
+            expect(box.x).toBeGreaterThanOrEqual(map.x);
+            expect(box.y).toBeGreaterThanOrEqual(map.y);
+            expect(box.x+box.width).toBeLessThanOrEqual(map.x+map.width+1);
+            expect(box.y+box.height).toBeLessThanOrEqual(map.y+map.height+1);
+        }
+        await withinMap();
+        await page.screenshot({path:`dist/office-wheel-${mobile?'mobile':'desktop'}.png`});
+        await page.getByRole('menuitem',{name:'Emojis',exact:true}).click();
+        await expect(page.getByRole('menu',{name:'Actions for Emojis'})).toBeVisible();
+        expect(calls.filter(c=>c.path.endsWith('/action'))).toHaveLength(before);
+        await page.screenshot({path:`dist/office-wheel-emojis-${mobile?'mobile':'desktop'}.png`});
+        await page.getByRole('menuitem',{name:'Back to actions'}).click();
+        await expect(wheel).toBeVisible();
+        await page.getByRole('menuitem',{name:'Emojis',exact:true}).click();
+        await page.getByRole('menuitem',{name:'React ❤️',exact:true}).click();
+        await expect(page.getByRole('menu')).toHaveCount(0);
+        await expect.poll(()=>calls.filter(c=>c.body?.kind==='reaction' && c.body.text==='❤️').length).toBe(1);
+        await expect(page.locator('.erhq-canvas')).toBeFocused();
+        // Complete a reaction using only the keyboard, then resume movement
+        // without clicking or manually focusing the map.
+        await openSelf();
+        await page.getByRole('menuitem',{name:'Emojis',exact:true}).focus();
+        await page.keyboard.press('Enter');
+        await expect(page.getByRole('menu',{name:'Actions for Emojis'})).toBeVisible();
+        await page.keyboard.press('End');
+        await expect(page.getByRole('menuitem',{name:'React ❤️',exact:true})).toBeFocused();
+        await page.keyboard.press('Enter');
+        await expect(page.getByRole('menu')).toHaveCount(0);
+        await expect(page.locator('.erhq-canvas')).toBeFocused();
+        const inputs=calls.filter(c=>c.path.endsWith('/input') && c.body.dy===-1).length;
+        await page.keyboard.down('w');
+        await expect.poll(()=>calls.filter(c=>c.path.endsWith('/input') && c.body.dy===-1).length).toBeGreaterThan(inputs);
+        await page.keyboard.up('w');
+        await openSelf();
+        await page.getByRole('menuitem',{name:'Wave 👋'}).focus();
+        await page.keyboard.press('Enter');
+        await expect(page.locator('.erhq-canvas')).toBeFocused();
+        await openSelf();
+        await page.keyboard.press('ArrowRight');
+        await expect(page.getByRole('menuitem',{name:'Customize character',exact:true})).toBeFocused();
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('menu')).toHaveCount(0);
+        await expect(page.locator('.erhq')).toBeVisible();
+        await openSelf();
+        await page.getByRole('heading',{name:'People',exact:true}).click();
+        await expect(page.getByRole('menu')).toHaveCount(0);
+        // A real map click near the player's feet opens at that point, clamped
+        // away from the bottom edge rather than covering the sidebar or footer.
+        await page.getByRole('button',{name:'Center on my character',exact:true}).click();
+        const box=await page.locator('.erhq-canvas canvas').boundingBox();
+        const x=box.x+box.width/2,y=box.y+box.height/2-40;
+        if(mobile) await page.touchscreen.tap(x,y); else await page.mouse.click(x,y);
+        await expect(page.getByRole('menu')).toBeVisible();
+        await withinMap();
+        await page.setViewportSize(mobile?{width:390,height:844}:{width:1200,height:900});
+        await withinMap();
+        expect(errors).toEqual([]);
+    });
+});
+
 test('textured flooring fills the viewport and desks have no public numbers',async({page})=>{
+    await page.setViewportSize({width:1400,height:1200});
     await page.addInitScript(()=>{
         window.officeText=[];
         const original=CanvasRenderingContext2D.prototype.fillText;
@@ -172,32 +391,53 @@ test('textured flooring fills the viewport and desks have no public numbers',asy
             return original.call(this,text,...args);
         };
     });
-    const {data,errors}=await setup(page);
+    const {data,calls,errors}=await setup(page);
     await overview(page);
+    expect(data.layout.desks).toHaveLength(4);
+    expect(data.layout.width*data.layout.height).toBeLessThan(52*40*0.35);
     async function flooring() {
         return page.locator('.erhq-canvas canvas').evaluate(canvas=>{
             const ctx=canvas.getContext('2d');
             return [[8,8],[canvas.width-24,8],[8,canvas.height-24],[canvas.width-24,canvas.height-24]].map(([x,y])=>{
-                const {data}=ctx.getImageData(x,y,16,16),colors=new Set();
-                let opaque=true,warm=true;
+                const {data}=ctx.getImageData(x,y,16,16);
+                let opaque=true;
                 for(let i=0;i<data.length;i+=4) {
-                    colors.add(`${data[i]},${data[i+1]},${data[i+2]}`);
                     opaque &&= data[i+3]===255;
-                    warm &&= data[i]>data[i+2];
                 }
-                return opaque && warm && colors.size>=3;
+                return opaque;
             }).every(Boolean);
         });
     }
     await expect.poll(flooring).toBe(true);
     const canvas=await page.locator('.erhq-canvas canvas').boundingBox();
-    const zoom=Math.min(canvas.width/(data.layout.width*32+48),canvas.height/(data.layout.height*32+48));
-    const desk=data.layout.desks[4];
-    await page.mouse.click(canvas.x+canvas.width/2+(desk.x+1-data.layout.width/2)*32*zoom,
+    const zoom=Math.max(canvas.width/(data.layout.width*32),canvas.height/(data.layout.height*32));
+    const carpet=await page.locator('.erhq-canvas canvas').evaluate((c,{zoom,width,height})=>{
+        const x=Math.round(c.width/2+(3.5-width/2)*32*zoom);
+        const y=Math.round(c.height/2+(4.5-height/2)*32*zoom);
+        return Array.from(c.getContext('2d').getImageData(x,y,1,1).data);
+    },{zoom,width:data.layout.width,height:data.layout.height});
+    expect(carpet[0]).toBeGreaterThan(carpet[1]*1.4);
+    expect(carpet[2]).toBeGreaterThan(carpet[1]);
+    const side=data.layout.rooms.find(r=>r.id==='reception');
+    const wallColors=await page.locator('.erhq-canvas canvas').evaluate((c,{zoom,width,height,x,y})=>{
+        const ctx=c.getContext('2d');
+        return [0.25,0.75,1.25,1.75].map(offset=>{
+            const px=Math.round(c.width/2+(x-width/2)*32*zoom);
+            const py=Math.round(c.height/2+(y+offset-height/2)*32*zoom);
+            return Array.from(ctx.getImageData(px,py,1,1).data).join(',');
+        });
+    },{zoom,width:data.layout.width,height:data.layout.height,x:side.x+side.w-0.5,y:side.y+2});
+    expect(new Set(wallColors).size).toBe(1);
+    const desk=data.layout.desks[0];
+    await page.mouse.click(canvas.x+canvas.width/2+(desk.x+0.4-data.layout.width/2)*32*zoom,
         canvas.y+canvas.height/2+(desk.y+1-data.layout.height/2)*32*zoom);
-    await expect(page.getByRole('heading',{name:'Desk',exact:true})).toBeVisible();
+    await expect(page.getByRole('menu',{name:'Actions for Desk · Alice',exact:true})).toBeVisible();
     await expect(page.locator('.erhq-panel-body')).not.toContainText(/desk \d/i);
     expect(await page.evaluate(()=>window.officeText.filter(t=>/^\d+$/.test(t)))).toEqual([]);
+    const characterLabels=await page.evaluate(()=>window.officeText);
+    expect(characterLabels).toContain('You');
+    expect(characterLabels).toContain('Bob');
+    expect(characterLabels).not.toContain('Alice · you');
     await expect(page.locator('.erhq')).not.toContainText(/cozy/i);
     await page.getByRole('button',{name:/Online Users/}).click();
     await expect(page.locator('.erhq-panel-body')).not.toContainText(/desk \d/i);
@@ -237,10 +477,13 @@ for (const mobile of [false,true]) test(`player-follow camera, overview, pan and
     });
     const {data,calls,errors}=await setup(page);
     const rendered=()=>page.evaluate(()=>window.selfDraw);
-    const centered=()=>page.evaluate(()=>{
+    const centered=()=>page.evaluate(({player,layout})=>{
         const d=window.selfDraw;
-        return !!d && Math.abs(d.x-d.width/2)<4 && Math.abs(d.y-d.height/2-4*d.zoom)<4;
-    });
+        if(!d) return false;
+        const expected=(p,size,extent)=>Math.max(size-(extent-p)*32*d.zoom,Math.min(size/2,p*32*d.zoom));
+        return Math.abs(d.x-expected(player.x,d.width,layout.width))<4 &&
+            Math.abs(d.y-expected(player.y,d.height,layout.height)-4*d.zoom)<4;
+    },{player:data.players[0],layout:data.layout});
     async function frames() {
         const before=(await rendered()).frame;
         await expect.poll(async()=>(await rendered()).frame).toBeGreaterThan(before+4);
@@ -260,17 +503,17 @@ for (const mobile of [false,true]) test(`player-follow camera, overview, pan and
     await frames();
     await expect.poll(centered).toBe(true);
     await page.keyboard.up('ArrowDown');
-    await move(11.5,24.5);
+    await move(9.5,10.5);
     await expect.poll(centered).toBe(true);
     await page.getByRole('button',{name:'Zoom in',exact:true}).click();
-    await move(15.5,24.5,true);
+    await move(15.5,10.5,true);
     await expect.poll(async()=>(await rendered()).zoom).toBeCloseTo(2.6);
     await expect.poll(centered).toBe(true);
     await page.screenshot({path:`dist/office-follow-${mobile?'mobile':'desktop'}.png`});
     await overview(page);
     const old=await rendered();
-    expect(old.zoom).toBeLessThan(1);
-    await move(21.5,24.5);
+    expect(old.zoom).toBeLessThan(2.4);
+    await move(20.5,10.5);
     await expect.poll(async()=>(await rendered()).x).toBeGreaterThan(old.x+30);
     expect((await rendered()).zoom).toBeCloseTo(old.zoom);
     await page.getByRole('button',{name:'Center on my character'}).click();
@@ -282,12 +525,46 @@ for (const mobile of [false,true]) test(`player-follow camera, overview, pan and
     await page.mouse.up({button:'middle'});
     await frames();
     expect(await centered()).toBe(false);
-    await move(23.5,24.5);
+    await move(22.5,10.5);
     expect(await centered()).toBe(false);
     await page.getByRole('button',{name:'Center on my character'}).click();
     await expect.poll(centered).toBe(true);
     await page.setViewportSize(mobile ? {width:390,height:844} : {width:1280,height:900});
     await frames();
     await expect.poll(centered).toBe(true);
+    // Recover the visible world rectangle from the actual self sprite transform.
+    // Bounds, rather than exact centering, take priority near the office edges.
+    async function insideOffice() {
+        const d=await rendered(),p=data.players[0];
+        const left=p.x*32-d.x/d.zoom,top=p.y*32+4-d.y/d.zoom;
+        return left>=-2 && top>=-2 &&
+            left+d.width/d.zoom<=data.layout.width*32+2 &&
+            top+d.height/d.zoom<=data.layout.height*32+2;
+    }
+    for(const [x,y] of [[1.5,1.5],[26.5,1.5],[26.5,22.5],[1.5,22.5]]) {
+        await move(x,y);
+        await expect.poll(insideOffice).toBe(true);
+    }
+    await overview(page);
+    for(let i=0;i<20;i++) await page.getByRole('button',{name:'Zoom out',exact:true}).click();
+    await frames();
+    let d=await rendered();
+    expect(d.zoom).toBeCloseTo(Math.max(d.width/(data.layout.width*32),d.height/(data.layout.height*32)));
+    await expect.poll(insideOffice).toBe(true);
+    const viewport=await page.locator('.erhq-canvas canvas').boundingBox();
+    await page.mouse.move(viewport.x+viewport.width/2,viewport.y+viewport.height/2);
+    for(let i=0;i<20;i++) await page.mouse.wheel(0,500);
+    await frames();
+    await expect.poll(insideOffice).toBe(true);
+    await page.mouse.down({button:'middle'});
+    await page.mouse.move(viewport.x+2,viewport.y+2,{steps:5});
+    await page.mouse.up({button:'middle'});
+    await frames();
+    await expect.poll(insideOffice).toBe(true);
+    await page.setViewportSize(mobile?{width:600,height:900}:{width:1660,height:900});
+    await frames();
+    d=await rendered();
+    expect(d.zoom).toBeGreaterThanOrEqual(Math.max(d.width/(data.layout.width*32),d.height/(data.layout.height*32))-0.001);
+    await expect.poll(insideOffice).toBe(true);
     expect(errors).toEqual([]);
 });

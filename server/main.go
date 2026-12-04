@@ -150,7 +150,7 @@ func (p *Plugin) office(tid string) (*Office, error) {
 			return nil, errors.New("saved layout is invalid; contact an administrator")
 		}
 	} else {
-		o.Layout = starterLayout(8)
+		o.Layout = starterLayout(4)
 	}
 	if err := p.refreshRoster(o); err != nil {
 		return nil, err
@@ -182,17 +182,53 @@ func (p *Plugin) refreshRoster(o *Office) error {
 		return errors.New("current office supports up to 48 eligible members; configure a larger layout before expansion")
 	}
 	sort.Slice(users, func(i, j int) bool { return users[i].Id < users[j].Id })
-	expanded := false
-	if len(users) > len(o.Layout.Desks) && o.Layout.Expansion != nil {
-		version := o.Layout.Version + 1
-		o.Layout = starterLayout(len(users))
-		o.Layout.Version = version
-		expanded = true
-	}
-	valid, used := map[string]bool{}, map[int]bool{}
+	valid := map[string]bool{}
 	for _, u := range users {
 		valid[u.Id] = true
 	}
+	expanded := false
+	previousLayout := o.Layout
+	if len(users) > len(o.Layout.Desks) && o.Layout.Expansion != nil {
+		version := o.Layout.Version + 1
+		oldDesks := o.Layout.Desks
+		o.Layout = starterLayout(len(users))
+		// Preserve the established order/positions of existing personal desks.
+		usedIDs := map[int]bool{}
+		for i, d := range oldDesks {
+			o.Layout.Desks[i].ID = d.ID
+			usedIDs[d.ID] = true
+		}
+		nextID := 1
+		for i := len(oldDesks); i < len(o.Layout.Desks); i++ {
+			for usedIDs[nextID] {
+				nextID++
+			}
+			o.Layout.Desks[i].ID = nextID
+			usedIDs[nextID] = true
+		}
+		o.Layout.Version = version
+		expanded = true
+	}
+	if o.Layout.Expansion != nil && fitStarterDeskIDs(&o.Layout, o.Assignments, valid) {
+		o.Layout.Version++
+		expanded = true
+	}
+	if expanded {
+		// Nonsequential legacy IDs need a stored slot order so a restart cannot
+		// move established personal desks. Administrator layouts remain untouched.
+		sparse := false
+		for i, d := range o.Layout.Desks {
+			sparse = sparse || d.ID != i+1
+		}
+		if sparse {
+			raw, _ := json.Marshal(o.Layout)
+			if e := p.API.KVSet("layout/"+o.TeamID, raw); e != nil {
+				o.Layout = previousLayout
+				return errors.New("could not preserve starter desk positions")
+			}
+		}
+	}
+	used := map[int]bool{}
 	assignments := map[string]int{}
 	for uid, d := range o.Assignments {
 		if valid[uid] {

@@ -38,8 +38,9 @@ export type GameAPI = {
     control(dx: number, dy: number): void; zoom(change: number): void;
     map(): void; focus(): void; pause(paused: boolean): void; destroy(): void;
     elevator(): void; options(reducedMotion: boolean, labels: boolean): void;
+    cancelInteraction(): void;
 };
-export type GameHandlers = {input(dx: number, dy: number): void; action(a: Action): void; select(s: Selection): void; ready(): void; error(message: string): void};
+export type GameHandlers = {input(dx: number, dy: number): void; action(a: Action): void; select(s: Selection, at?: Point): void; ready(): void; error(message: string): void};
 export type Store = {getState(): any; subscribe(fn: () => void): () => void};
 export type Registry = {
     registerRootComponent(component: React.ComponentType): string;
