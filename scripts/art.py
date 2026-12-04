@@ -55,39 +55,39 @@ def plant(d, x, y, scale=1):
 for name in ["oak", "slate", "tile"]:
     im, d = canvas(name, 32, 32)
     if name == "oak":
-        box(d, (0,0,31,31), "#c6a780")
+        box(d, (0,0,31,31), "#c6a078")
         for y in (0, 8, 16, 24):
-            box(d, (0,y,31,y), "#a88b70")
-            box(d, (0,y+1,31,y+1), "#d2b78e")
+            box(d, (0,y,31,y), "#ae8866")
+            box(d, (0,y+1,31,y+1), "#d6b48a")
             x = 8 if y % 16 else 23
             d.line((x,y,x,y+7), "#ad8f70")
             for _ in range(4):
                 xx = RNG.randrange(29)
-                d.line((xx,y+RNG.randrange(3,7),min(xx+RNG.randrange(2,8),31),y+5), "#bb9b77")
+                d.line((xx,y+RNG.randrange(3,7),min(xx+RNG.randrange(2,8),31),y+5), "#bb9570")
     elif name == "slate":
-        box(d, (0,0,31,31), "#667c80")
+        box(d, (0,0,31,31), "#92947d")
         for y in range(0,32,4):
-            d.line((0,y,31,y), "#6a8082")
-        d.line((0,31,31,31), "#576f74")
-        d.line((31,0,31,31), "#5b7378")
+            d.line((0,y,31,y), "#989a82")
+        d.line((0,31,31,31), "#898c75")
+        d.line((31,0,31,31), "#8c8f77")
         for _ in range(18):
             x,y = RNG.randrange(32),RNG.randrange(32)
-            d.point((x,y), "#74878a")
+            d.point((x,y), "#aaab90")
     else:
-        box(d, (0,0,31,31), "#c5cebc")
+        box(d, (0,0,31,31), "#b5a48a")
         for y in (0,16):
             for x in (0,16):
-                box(d, (x,y,x+15,y+15), "#aab9ab")
-                box(d, (x+1,y+1,x+14,y+14), "#d4d7c1")
-                d.line((x+2,y+2,x+13,y+2), "#e1e2cd")
+                box(d, (x,y,x+15,y+15), "#bdad91")
+                box(d, (x+1,y+1,x+14,y+14), "#ddd0b3")
+                d.line((x+2,y+2,x+13,y+2), "#ece0c3")
 
 im,d = canvas("wall",32,32)
 box(d,(0,0,31,31),C["deep"])
-box(d,(0,0,31,5),"#a4b7a6")
-box(d,(0,6,31,10),"#6f9590")
+box(d,(0,0,31,5),"#c1b896")
+box(d,(0,6,31,10),"#9a9c7e")
 box(d,(0,11,31,27),"#477471")
 d.line((0,28,31,28),C["ink"],3)
-d.line((0,10,31,10),"#c1ccae")
+d.line((0,10,31,10),"#ded0a7")
 box(d,(0,29,31,31),"#3c5d5d")
 
 im,d=canvas("desk",96,64)
@@ -110,6 +110,11 @@ box(d,(68,38,73,45),"#ece3c4",C["wood_dark"])
 box(d,(8,17,18,26),"#e8ce7f")
 d.line((10,20,15,20),"#c39f67")
 mug(d,78,28)
+# A small brass task lamp, kept inside the original desk footprint.
+d.line((82,24,82,11,76,8), "#ead19a", 2)
+d.polygon([(71,7),(79,7),(82,13),(68,13)], fill="#e7bd73", outline="#775c49")
+box(d,(71,13,79,14),"#fff0b6")
+box(d,(78,24,87,26),"#a4855e",C["ink"])
 
 im,d=canvas("chair",32,32)
 box(d,(14,20,17,28),C["ink"])
@@ -168,25 +173,37 @@ box(d,(56,2,62,7),"#e5cd83")
 d.line((3,75,124,75),"#d7d4b6",2)
 
 im,d=canvas("sofa",160,64)
-panel(d,4,4,152,51,"#5f8d83","#a5baa1","#335e5d")
+panel(d,4,4,152,51,"#a47762","#d0aa86","#72574e")
 for x in (17,61,105):
-    panel(d,x,10,39,25,"#88a79a","#afc4a5","#668e80")
-    panel(d,x,35,39,23,"#a4b6a0","#c2caae","#638d80")
-panel(d,0,24,15,37,"#608d83","#94b199","#365e5e")
-panel(d,145,24,15,37,"#608d83","#94b199","#365e5e")
+    panel(d,x,10,39,25,"#c5967a","#dfb995","#a87964")
+    panel(d,x,35,39,23,"#cba386","#e2c3a0","#a98068")
+panel(d,0,24,15,37,"#a97c65","#d5ad87","#785d50")
+panel(d,145,24,15,37,"#a97c65","#d5ad87","#785d50")
 box(d,(16,60,21,63),C["ink"])
 box(d,(137,60,142,63),C["ink"])
 panel(d,27,15,20,19,"#d9b883","#f0d29a")
 d.line((31,20,42,28),"#be916a",2)
+# Folded woven throw and a second, muted green cushion.
+panel(d,113,16,23,19,"#879780","#b4bba0","#657761")
+box(d,(69,18,92,53),"#ded0ac")
+for y in range(20,53,4):
+    d.line((70,y,91,y),"#c3b28e")
+for x in range(71,92,4):
+    d.line((x,19,x,54),"#eae0c3")
+    d.line((x,54,x,57),"#eae0c3")
 
 im,d=canvas("rug",224,128)
-box(d,(0,0,223,127),"#b58f70")
-box(d,(5,5,218,122),"#d1b18b")
-box(d,(9,9,214,118),"#9b7763")
-box(d,(13,13,210,114),"#bf9a77")
+box(d,(0,0,223,127),"#855c50")
+box(d,(5,5,218,122),"#dec6a0")
+box(d,(9,9,214,118),"#9b6755")
+box(d,(13,13,210,114),"#b47f66")
 for y in range(18,115,9):
     for x in range(18,210,12):
-        d.line((x,y,x+3,y+3,x+6,y),"#d8b98d")
+        d.line((x,y,x+3,y+3,x+6,y),"#d9bc92")
+for x in (42,88,134,180):
+    d.polygon([(x,43),(x+17,63),(x,83),(x-17,63)],fill="#e0c49c")
+    d.polygon([(x,51),(x+10,63),(x,75),(x-10,63)],fill="#798774")
+    d.line((x,57,x,69),"#c9ba90",2)
 for x in range(2,224,5):
     d.line((x,0,x,3),"#e0c69c")
     d.line((x,124,x,127),"#e0c69c")
@@ -255,14 +272,20 @@ box(d,(84,74,91,79),C["ink"])
 
 im,d=canvas("window",128,64)
 panel(d,0,0,128,59,"#d1c5a5","#f5e7c6","#617c78")
-box(d,(6,6,121,48),"#92b9b5")
-box(d,(6,6,121,24),"#7ea7ad")
+box(d,(6,6,121,48),"#c5a49b")
+box(d,(6,6,121,24),"#948a9b")
 for x in range(7,120,9):
     h=RNG.randrange(4,18)
-    box(d,(x,48-h,x+7,48),"#6f9197")
-    if x%3: box(d,(x+2,50-h,x+3,52-h),"#b2c9b5")
-d.polygon([(12,8),(43,8),(12,39)],fill="#aacdc2")
-d.polygon([(73,8),(94,8),(73,29)],fill="#a4c9c0")
+    box(d,(x,48-h,x+7,48),"#66757a")
+    if x%3: box(d,(x+2,50-h,x+3,52-h),"#f0ce8d")
+d.polygon([(12,8),(43,8),(12,39)],fill="#d0b7ad")
+d.polygon([(73,8),(94,8),(73,29)],fill="#c9b2ae")
+# Linen curtains and tiny brass tiebacks.
+for left in (5,110):
+    box(d,(left,5,left+11,47),"#c6987c")
+    for dx in (2,6,10):
+        d.line((left+dx,7,left+dx,44),"#e0b99a")
+    box(d,(left,33,left+11,35),"#ac8b61")
 box(d,(61,4,65,51),"#ded5b4")
 box(d,(4,49,123,55),"#ebe0bf")
 box(d,(0,56,127,62),"#8b9988")
@@ -273,6 +296,18 @@ box(d,(15,24,18,68),"#c5b786",C["ink"])
 d.polygon([(8,2),(25,2),(31,23),(1,23)],fill="#f0d59a",outline=C["ink"])
 d.line((5,24,28,24),"#aa8b66",2)
 d.line((12,4,7,19),"#fff1c4",2)
+
+im,d=canvas("sconce",32,48)
+panel(d,12,3,8,29,"#a7865b","#d8bb84","#705c49")
+d.polygon([(8,7),(24,7),(29,24),(3,24)],fill="#e7c68d",outline="#6d6150")
+d.line((6,24,26,24),"#fff0b9",2)
+box(d,(13,33,19,36),"#c5a572")
+
+# Static, pixel-stepped light falloff. No flicker or expensive frame effects.
+im,d=canvas("warm_light",128,128)
+for radius in range(63,0,-2):
+    alpha=round(45*(1-radius/64)**1.6)
+    d.ellipse((64-radius,64-radius,64+radius,64+radius),fill=(255,214,139,alpha))
 
 im,d=canvas("robot",32,64)
 d.ellipse((3,55,29,62),fill="#274b4e")

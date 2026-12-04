@@ -1,7 +1,7 @@
 import {csrfHeaders} from './world';
 import type {Action, Snapshot, StateEvent, SocialEvent} from './types';
 export const ID = 'com.elevatorrobot.virtual-hq';
-export const VERSION = '1.0.2';
+export const VERSION = '1.0.4';
 export const bus = new EventTarget();
 export const base = () => `${window.basename || ''}/plugins/${ID}`;
 // /public is reserved by Mattermost and bypasses plugin ServeHTTP entirely.

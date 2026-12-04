@@ -400,9 +400,49 @@
         "h": 80
       }
     },
-    "robot": {
+    "sconce": {
       "frame": {
         "x": 424,
+        "y": 228,
+        "w": 32,
+        "h": 48
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 32,
+        "h": 48
+      },
+      "sourceSize": {
+        "w": 32,
+        "h": 48
+      }
+    },
+    "warm_light": {
+      "frame": {
+        "x": 458,
+        "y": 228,
+        "w": 128,
+        "h": 128
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 128,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    "robot": {
+      "frame": {
+        "x": 588,
         "y": 228,
         "w": 32,
         "h": 64
@@ -422,7 +462,7 @@
     },
     "arcade": {
       "frame": {
-        "x": 458,
+        "x": 622,
         "y": 228,
         "w": 64,
         "h": 80

@@ -8,7 +8,8 @@ completion report; credentials never belong in those files.
 
 - Passed: **18 Go tests** with the race detector; `go vet`.
 - Passed: **2 TypeScript unit tests**, **8 Python deployment/transport tests**,
-  and **6 Chromium integration scenarios** using the real Phaser renderer.
+  **3 local-preview transport tests**, and **9 Chromium integration scenarios**
+  using the real Phaser renderer.
 - Passed: TypeScript checking, manifest compatibility and source checks.
 - Passed: `npm audit --audit-level=low` and
   `go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./server/...`:
@@ -58,8 +59,51 @@ completion report; credentials never belong in those files.
   responsive sizing, focus/escape, and reconnect.
 - Furniture/elevator coverage clicks actual pixel-sprite hit targets, verifies
   coffee/seating intents, and compares rendered pixels during door animation.
+- The visual-update regression checks textured flooring at all four viewport
+  corners after zooming/resizing, absence of canvas desk numbers, number-free
+  people/profile/desk cards, and preserved desk click targets.
 - `npm audit --audit-level=low`; runtime and build dependencies are lockfile pinned.
 - Go vulnerability scan and package/license inspection before deployment.
+
+## 1.0.3 visual update
+
+- Original artwork adds wall/task lamps, patterned textiles, linen curtains,
+  upholstered seating, dusk windows, and static light pools.
+- Oak flooring covers the full map and visible camera margins; presentation
+  does not change saved layouts, collision, assignments, or room associations.
+- Desk identifiers remain internal/admin-only. No mood labels or descriptions
+  were added to the UI.
+- Reviewed the actual local Phaser desktop and responsive-browser screenshots
+  in `dist/office-atmosphere.png` and `dist/office-mobile.png`.
+- The plugin-only v1.0.3 deployment verified 21 extracted files and all generated
+  client files, with unchanged original plugin processes, data and policies.
+  Final live API and embedded Chromium checks passed: client engine v1.0.3,
+  textured floor coverage at all viewport corners, number-free people UI, actual
+  movement events, customization, protected administration, native DM navigation,
+  and no HQ API errors or JavaScript exceptions. The actual live screenshot was
+  reviewed. Health and original plugin/policy comparisons passed; the previous
+  installed archive is preserved unchanged.
+- The standalone localhost preview uses synthetic data only. Actual Chromium
+  smoke verified rendering, movement updates, appearance saving, desk return,
+  and zero external network requests; `dist/office-local-preview.png` was reviewed.
+- Preview transport tests verify loopback binding, demo-only identity, same-origin
+  request enforcement, DNS-rebinding protection, disconnected native DMs, invalid
+  input rejection, and in-memory appearance/home-seat behavior.
+
+## 1.0.4 camera update
+
+- Default view is 2× zoom with the local player's rendered position centered
+  every frame. Camera movement adds no lag, idle bobbing, or extra animation.
+- Two renderer-level Chromium regressions cover desktop and responsive/reduced
+  motion: predicted input, incoming movement, layout rebuild, retained zoom,
+  overview, manual pan, follow resumption, and viewport resizing.
+- The actual localhost demo was also verified with movement from its in-memory
+  simulation. Desktop/mobile screenshots were visually reviewed.
+- All 40 tests, type checking, `go vet`, and dependency scans passed.
+- The header is The Office, with a browser regression for the displayed title.
+- These build-time checks cover the local preview. Host-specific deployment and
+  final live results are recorded separately in ignored `docs/DEPLOYMENT.md`;
+  previously installed release archives are preserved unchanged.
 
 ## Live checks and honest boundaries
 

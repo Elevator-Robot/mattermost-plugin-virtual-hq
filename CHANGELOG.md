@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.0.4
+
+- Rename the office header to The Office.
+- Start zoomed in and keep the camera centered on the local player's movement.
+- Keep overview and manual panning available; centering resumes player follow.
+- Retain the selected zoom while following, including after viewport resizing
+  and floor/layout changes; reduced motion introduces no extra camera animation.
+- Keep floor coverage synchronized with the camera in the same frame.
+
+## 1.0.3
+
+- Extend oak flooring through corridors and all visible camera margins.
+- Update the original artwork with woven rugs, linen curtains, dusk windows,
+  task lamps, wall sconces, softer upholstery, and static amber light pools.
+- Remove visible desk numbers from the office, people list, and profile cards.
+  Persistent assignments and administrator desk identifiers are unchanged.
+- Keep the atmosphere entirely visual; no new mood labels or promotional copy.
+
 ## 1.0.2
 
 - Keep personal desk seating independent between users, while retaining

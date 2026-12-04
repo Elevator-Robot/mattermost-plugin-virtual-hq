@@ -24,9 +24,11 @@ export function createOfficeGame(host: HTMLElement, initial: Snapshot, handlers:
     class OfficeScene extends Phaser.Scene {
         actors = new Map<string, Actor>();
         environment!: Phaser.GameObjects.Group;
+        floorUnderlay!: Phaser.GameObjects.TileSprite;
         blocks: OfficeObject[] = [];
         floor = '';
-        fit = true;
+        fit = false;
+        following = true;
         dragging = false;
         doors: Phaser.GameObjects.Rectangle[] = [];
         bubbles = new Map<string, Phaser.GameObjects.Text>();
@@ -34,9 +36,12 @@ export function createOfficeGame(host: HTMLElement, initial: Snapshot, handlers:
             scene = this;
             this.drawOffice();
             this.setState(state);
+            this.focus();
             this.input.on('pointerdown', (p: Phaser.Input.Pointer, targets: unknown[]) => {
                 host.focus();
-                if (p.middleButtonDown() || p.rightButtonDown() || keys.has(' ')) {this.dragging = true; return;}
+                if (p.middleButtonDown() || p.rightButtonDown() || keys.has(' ')) {
+                    this.dragging = true; this.fit = false; this.following = false; return;
+                }
                 if (!targets.length) handlers.action({kind: 'walk', x: Math.floor(p.worldX / 32) + 0.5, y: Math.floor(p.worldY / 32) + 0.5});
             });
             this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
@@ -47,6 +52,7 @@ export function createOfficeGame(host: HTMLElement, initial: Snapshot, handlers:
                 }
             });
             this.input.on('pointerup', () => {this.dragging = false;});
+            this.input.on('pointerupoutside', () => {this.dragging = false;});
             this.input.mouse?.disableContextMenu();
             handlers.ready();
         }
@@ -67,18 +73,35 @@ export function createOfficeGame(host: HTMLElement, initial: Snapshot, handlers:
             this.blocks = colliders(l, this.floor);
             this.doors = [];
             const put = <T extends Phaser.GameObjects.GameObject>(o: T) => {this.environment.add(o); return o;};
-            put(this.add.tileSprite(0, 0, l.width * 32, l.height * 32, 'office', 'slate').setOrigin(0).setTint(0x718e86).setDepth(-10));
+            // Keep actual flooring beneath every room, hallway and camera edge.
+            // The viewport underlay also covers letterboxing and zoomed-out views.
+            this.floorUnderlay = put(this.add.tileSprite(0, 0, 32, 32, 'office', 'oak').setOrigin(0).setDepth(-12));
+            put(this.add.tileSprite(0, 0, l.width * 32, l.height * 32, 'office', 'oak').setOrigin(0).setDepth(-10));
+            const light = (x: number, y: number, w: number, h: number, alpha = 1) => {
+                put(this.add.image(x * 32, y * 32, 'office', 'warm_light').setDisplaySize(w * 32, h * 32).setAlpha(alpha).setDepth(-5));
+            };
             for (const r of l.rooms.filter((r) => r.floor === this.floor)) {
                 put(this.add.tileSprite(r.x * 32, r.y * 32, r.w * 32, r.h * 32, 'office', r.style).setOrigin(0).setDepth(-9));
                 const labelY = r.door === 'bottom' ? r.y + r.h - 1.6 : r.y + 1.6;
                 const text = put(this.add.text((r.x + r.w / 2) * 32, labelY * 32, r.name, {
-                    fontFamily: 'monospace', fontSize: '15px', color: r.style === 'slate' ? '#d7dbc2' : '#6d6553',
+                    fontFamily: 'monospace', fontSize: '15px', color: '#625e4c',
                     fontStyle: 'bold', letterSpacing: 2, align: 'center',
                 }).setOrigin(0.5).setDepth(-3));
                 text.setInteractive({useHandCursor: true}).on('pointerdown', () => handlers.select({kind: 'room', id: r.id}));
                 const doorX = (r.x + Math.floor(r.w / 2) + 0.5) * 32;
                 const doorY = (r.door === 'top' ? r.y + 0.5 : r.y + r.h - 0.5) * 32;
                 put(this.add.rectangle(doorX, doorY, 90, 10, 0xd5c197, 0.7).setDepth(-2));
+                for (const x of [r.x + 1.5, r.x + r.w - 1.5]) {
+                    if (l.objects.some((o) => o.floor === this.floor && o.kind === 'window' && x >= o.x && x <= o.x + o.w && Math.abs(o.y - r.y) < 1)) continue;
+                    light(x, r.y + 2.2, 5, 4);
+                    put(this.add.image(x * 32, (r.y + 0.35) * 32, 'office', 'sconce').setOrigin(0.5, 0)
+                        .setDisplaySize(24, 36).setDepth((r.y + 1.5) * 32));
+                }
+            }
+            // Textiles are presentation only; saved layouts and collision stay intact.
+            for (const o of l.objects.filter((o) => o.floor === this.floor && ['table', 'project_table'].includes(o.kind))) {
+                put(this.add.image((o.x + o.w / 2) * 32, (o.y + o.h / 2 + 0.5) * 32, 'office', 'rug')
+                    .setDisplaySize((o.w + 2) * 32, (o.h + 3) * 32).setAlpha(0.88).setDepth(-8.5));
             }
             for (const wall of walls(l, this.floor)) {
                 for (let y = 0; y < wall.h; y++) for (let x = 0; x < wall.w; x++) {
@@ -105,17 +128,20 @@ export function createOfficeGame(host: HTMLElement, initial: Snapshot, handlers:
                     const right = put(this.add.rectangle((o.x + 2.5) * 32, (o.y + 0.83) * 32, 42, 58, 0x8ca499).setDepth((o.y + o.h) * 32 - 14));
                     this.doors.push(left, right);
                 }
+                if (o.kind === 'lamp') light(o.x + o.w / 2, o.y + o.h - 0.3, 7, 5);
+                if (o.kind === 'window') light(o.x + o.w / 2, o.y + 2, o.w + 2, 5, 0.55);
             };
             for (const o of [...l.objects].sort((a,b) => (a.kind === 'rug' ? -1 : 0) - (b.kind === 'rug' ? -1 : 0))) if (o.floor === this.floor) drawObject(o);
             for (const d of l.desks.filter((d) => d.floor === this.floor)) {
-                drawObject({id: `desk-${d.id}`, kind: 'desk', label: `Desk ${d.id}`, floor: d.floor, x: d.x, y: d.y, w: 3, h: 2, solid: true});
-                drawObject({id: `chair-${d.id}`, kind: 'chair', label: `Desk ${d.id}`, floor: d.floor, x: d.seat.x - 0.5, y: d.seat.y - 0.5, w: 1, h: 1, solid: false});
-                put(this.add.text((d.x + 1.5) * 32, (d.y + 1.75) * 32, String(d.id).padStart(2, '0'), {fontFamily: 'monospace', fontSize: '9px', color: '#efe2b8', backgroundColor: '#375d5e', padding: {x: 3, y: 1}}).setOrigin(0.5).setDepth((d.y + 2) * 32));
+                drawObject({id: `desk-${d.id}`, kind: 'desk', label: 'Desk', floor: d.floor, x: d.x, y: d.y, w: 3, h: 2, solid: true});
+                drawObject({id: `chair-${d.id}`, kind: 'chair', label: 'Desk', floor: d.floor, x: d.seat.x - 0.5, y: d.seat.y - 0.5, w: 1, h: 1, solid: false});
+                light(d.x + 2.5, d.y + 1.6, 3.5, 3, 0.65);
             }
             put(this.add.text(25.5 * 32, 6.1 * 32, 'ELEVATOR ROBOT', {fontFamily: 'monospace', fontSize: '20px', fontStyle: 'bold', color: '#365d5a', letterSpacing: 2}).setOrigin(0.5).setDepth(-3));
             put(this.add.text(25.5 * 32, 6.8 * 32, 'GOOD PEOPLE. GOOD SOFTWARE.', {fontFamily: 'monospace', fontSize: '10px', color: '#7d7760'}).setOrigin(0.5).setDepth(-3));
             this.cameras.main.setBounds(0, 0, l.width * 32, l.height * 32);
-            this.map();
+            this.cameras.main.useBounds = false;
+            if (this.fit) this.map();
         }
         texture(a: Avatar): string {
             const key = `avatar-${[a.skin,a.hair,a.hair_color,a.shirt,a.style,a.accessory].join('-')}`;
@@ -213,6 +239,19 @@ export function createOfficeGame(host: HTMLElement, initial: Snapshot, handlers:
                 a.dot.setScale(1 / camera.zoom);
                 a.dot.y = labels ? -48 - a.label.height / camera.zoom - 4 : -42;
             }
+            const self = this.actors.get(state.self_id);
+            if (this.following && self) camera.centerOn(self.root.x, self.root.y);
+            // Update after following so floor coverage never trails a camera jump.
+            const width = camera.width / camera.zoom, height = camera.height / camera.zoom;
+            const left = Math.floor(camera.scrollX + camera.width / 2 - width / 2) - 32;
+            const top = Math.floor(camera.scrollY + camera.height / 2 - height / 2) - 32;
+            const backdropWidth = Math.ceil(width) + 64, backdropHeight = Math.ceil(height) + 64;
+            if (this.floorUnderlay.width !== backdropWidth || this.floorUnderlay.height !== backdropHeight) {
+                this.floorUnderlay.setSize(backdropWidth, backdropHeight);
+            }
+            if (this.floorUnderlay.x !== left || this.floorUnderlay.y !== top) {
+                this.floorUnderlay.setPosition(left, top).setTilePosition(left, top);
+            }
             for (const [id, bubble] of this.bubbles) {
                 if (bubble.getData('expires') < Date.now()) {
                     bubble.destroy(); this.bubbles.delete(id); continue;
@@ -223,6 +262,7 @@ export function createOfficeGame(host: HTMLElement, initial: Snapshot, handlers:
         }
         map() {
             this.fit = true;
+            this.following = false;
             const c = this.cameras.main;
             c.useBounds = false; // Center maps smaller than the available viewport too.
             c.setZoom(Math.min(c.width / (state.layout.width * 32 + 48), c.height / (state.layout.height * 32 + 48)));
@@ -230,8 +270,9 @@ export function createOfficeGame(host: HTMLElement, initial: Snapshot, handlers:
         }
         focus() {
             this.fit = false;
+            this.following = true;
             const self = this.actors.get(state.self_id);
-            this.cameras.main.setZoom(1.4);
+            this.cameras.main.setZoom(2);
             if (self) this.cameras.main.centerOn(self.root.x, self.root.y);
             host.focus();
         }
@@ -258,7 +299,7 @@ export function createOfficeGame(host: HTMLElement, initial: Snapshot, handlers:
     }
     const game = new Phaser.Game({
         type: Phaser.CANVAS, parent: host, width: host.clientWidth || 900, height: host.clientHeight || 600,
-        backgroundColor: '#203f46', pixelArt: true, roundPixels: true,
+        backgroundColor: '#c6a078', pixelArt: true, roundPixels: true,
         fps: {target: 30, forceSetTimeOut: false}, audio: {noAudio: true},
         input: {keyboard: false, touch: true, mouse: true}, banner: false, scene: OfficeScene,
         render: {antialias: false, pixelArt: true},

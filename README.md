@@ -33,7 +33,9 @@ closed. **Exit office** returns to the conversation you were viewing.
 - WASD / arrows when the canvas is focused; click/tap empty floor to pathfind.
 - Click a person or object; **E** selects the nearest interactive object.
 - Scroll / ± to zoom; middle/right drag or Space + drag to pan.
-- **◎** centers on your character; **Office Map** fits the whole floor.
+- The camera starts zoomed in and follows your character.
+- **◎** resumes player follow; **Office Map** fits the whole floor.
+- Manual panning pauses follow; zoom controls keep following enabled.
 - Touch directional controls and accessible people/room lists are provided.
 - **Return to Desk** walks home and sits. Default inactivity: five minutes.
 - Leaving, hiding the tab, navigating away, or a 35-second missed heartbeat
@@ -87,6 +89,22 @@ For artwork generation, install Pillow 13.0.0 in your Python environment. Set
 Offline tests/builds need no live Mattermost credentials or workstation-specific
 tools. GitHub Actions validates this repository independently; only version tags
 publish release bundles, and no workflow deploys to a live server.
+
+## Local visual preview
+
+After `make setup`, `npm run assets`, and `npm run build`:
+
+```sh
+npm run preview
+```
+
+Open **http://127.0.0.1:8463**. The preview uses the real plugin frontend/artwork
+with synthetic teammates and an in-memory movement/customization sandbox.
+Nothing connects to production Mattermost or persists after stopping the process.
+Native DMs, Calls, administration, and real multiplayer are not connected.
+It is a visual development preview, not a replacement Mattermost server.
+The listener is loopback-only; set `PREVIEW_PORT` to choose another local port.
+Stop it with Ctrl+C.
 
 ## Compatibility and limits
 

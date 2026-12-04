@@ -23,6 +23,28 @@ try {
         return route.continue({headers:{...route.request().headers(),...((path.startsWith('/api/') || path.startsWith('/plugins/'))?{Authorization:`Bearer ${token}`}:{})}});
     });
     const page=await context.newPage();
+    await page.addInitScript(()=>{
+        const labels=new WeakSet();
+        const fill=CanvasRenderingContext2D.prototype.fillText;
+        CanvasRenderingContext2D.prototype.fillText=function(text,...args) {
+            if(String(text).endsWith(' · you')) labels.add(this.canvas);
+            return fill.call(this,text,...args);
+        };
+        const draw=CanvasRenderingContext2D.prototype.drawImage;
+        CanvasRenderingContext2D.prototype.drawImage=function(image,...args) {
+            if(this.canvas instanceof HTMLCanvasElement && this.canvas.closest('.erhq-canvas')) {
+                const m=this.getTransform();
+                if(image instanceof HTMLCanvasElement && image.width===768 && image.height===48) {
+                    window.officeActorZoom=Math.hypot(m.a,m.b);
+                }
+                if(labels.has(image)) window.officeSelfLabel={
+                    x:m.e,y:m.f,w:this.canvas.width,h:this.canvas.height,
+                    frame:(window.officeSelfLabel?.frame || 0)+1,
+                };
+            }
+            return draw.call(this,image,...args);
+        };
+    });
     const ws=[];
     page.on('websocket',socket=>socket.on('framereceived',frame=>{
         try {const m=JSON.parse(String(frame.payload));if(m.event?.startsWith(`custom_${id}_`)) ws.push({event:m.event,data:m.data});}catch{}
@@ -46,16 +68,38 @@ try {
     await expect(office).toBeVisible({timeout:30000});
     await expect(page.locator('.erhq-loading')).toBeHidden({timeout:30000});
     await expect(page.locator('.erhq-canvas canvas')).toBeVisible();
+    await expect(office.getByRole('heading',{name:/^The Office/})).toBeVisible();
     expect(await page.evaluate(()=>window.ElevatorRobotHQ?.version)).toBe(expectedVersion);
+    await expect.poll(()=>page.evaluate(()=>window.officeActorZoom)).toBeCloseTo(2);
     result.plugin_version=expectedVersion;
     result.checks.push('live registered entry point, authenticated join, engine and all local art loaded');
-    await office.screenshot({path:'dist/live-office.png'});
+    await office.getByRole('button',{name:'Fit office map'}).click();
+    await expect.poll(()=>page.locator('.erhq-canvas canvas').evaluate(canvas=>{
+        const ctx=canvas.getContext('2d');
+        return [[8,8],[canvas.width-24,8],[8,canvas.height-24],[canvas.width-24,canvas.height-24]].every(([x,y])=>{
+            const {data}=ctx.getImageData(x,y,16,16),colors=new Set();
+            for(let i=0;i<data.length;i+=4) {
+                if(data[i+3]!==255 || data[i]<=data[i+2]) return false;
+                colors.add(`${data[i]},${data[i+1]},${data[i+2]}`);
+            }
+            return colors.size>=3;
+        });
+    })).toBe(true);
+    result.checks.push('continuous textured flooring covers all four live viewport corners');
     await office.getByRole('button',{name:'Center on my character'}).click();
+    await office.screenshot({path:'dist/live-office.png'});
     await page.locator('.erhq-canvas').focus();
     await page.keyboard.down('ArrowDown');
     await expect.poll(()=>ws.filter(e=>e.event===`custom_${id}_state` && (e.data.positions || e.data.players)?.some(p=>p.user_id===userID && p.posture!=='sitting')).length,{timeout:10000}).toBeGreaterThan(0);
+    const frame=await page.evaluate(()=>window.officeSelfLabel?.frame || 0);
+    await expect.poll(()=>page.evaluate(()=>window.officeSelfLabel?.frame || 0)).toBeGreaterThan(frame+5);
+    await expect.poll(()=>page.evaluate(()=>{
+        const p=window.officeSelfLabel,z=window.officeActorZoom;
+        return !!p && Math.abs(p.x-p.w/2)<4 && Math.abs(p.y-p.h/2+48*z)<4;
+    })).toBe(true);
     await page.keyboard.up('ArrowDown');
     result.checks.push('real Mattermost WebSocket movement event and directional input');
+    result.checks.push('The Office title, 2x default zoom, and player-follow during movement');
     await office.getByRole('button',{name:/Customize Character/}).click();
     await expect(office.getByRole('combobox',{name:'Hair',exact:true})).toBeVisible();
     await office.getByRole('button',{name:'Save character'}).click();
@@ -68,6 +112,7 @@ try {
     result.checks.push('live protected administration renders existing configuration');
     await office.getByRole('button',{name:'Back to welcome'}).click();
     await office.getByRole('button',{name:/Online Users/}).click();
+    await expect(office.locator('.erhq-panel-body')).not.toContainText(/desk \d/i);
     const target=dmUsername ? office.locator('.erhq-person').filter({hasText:dmUsername}).first() : null;
     if(target && await target.count()) {
         await target.click();
