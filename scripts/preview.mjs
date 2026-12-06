@@ -3,13 +3,13 @@ import {createServer} from 'node:http';
 import {readFileSync, readdirSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
-import {transformSync} from 'esbuild';
+import {buildSync} from 'esbuild';
 import {starterLayout} from './starter-layout.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const id = 'com.elevatorrobot.virtual-hq';
 const api = `/plugins/${id}/api/office/team`;
-const {code} = transformSync(readFileSync(resolve(root, 'webapp/src/world.ts'), 'utf8'), {loader:'ts', format:'esm'});
+const code = buildSync({entryPoints:[resolve(root,'webapp/src/world.ts')],bundle:true,write:false,format:'esm',platform:'node'}).outputFiles[0].text;
 const {colliders, canWalk, direction, playerStepClear, SPEED} = await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
 
 export function startPreview(port = 8463) {

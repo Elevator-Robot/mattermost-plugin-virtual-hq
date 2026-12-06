@@ -150,13 +150,37 @@ d.polygon([(71,7),(79,7),(82,13),(68,13)], fill="#e7bd73", outline="#775c49")
 box(d,(71,13,79,14),"#fff0b6")
 box(d,(78,24,87,26),"#a4855e",C["ink"])
 
+def chair_wheels(d, y):
+    # Short gas lift, five angled spokes and discrete casters—not a long T bar.
+    d.ellipse((5,y+1,27,y+6),fill=(25,48,44,45))
+    box(d,(14,y-6,17,y+1),"#36595b",C["ink"])
+    d.line((15,y-5,15,y), "#71958a")
+    for end in ((7,y+3),(25,y+3),(10,y-2),(22,y-2),(16,y+5)):
+        d.line((16,y,end[0],end[1]), C["ink"],2)
+    for x,cy in ((6,y+3),(24,y+3),(9,y-2),(21,y-2),(15,y+5)):
+        box(d,(x,cy,x+2,cy+1),"#243c43")
+        d.point((x,cy),"#567e79")
+
 im,d=canvas("chair",32,32)
-box(d,(14,20,17,28),C["ink"])
-d.line((5,28,26,28),C["ink"],2)
+chair_wheels(d,25)
 panel(d,6,1,21,15,"#567e79","#88a59a","#36595b")
 panel(d,5,15,23,11,"#71958a","#9fb5a0","#436c67")
 d.line((3,12,3,21,6,21), C["ink"],2)
 d.line((29,12,29,21,27,21), C["ink"],2)
+# North-facing chair: the seat points toward the monitor and the tall back is
+# on the camera side. Its separate foreground hides the occupant's back, not
+# their head. The south-facing chair above retains its far-side backrest.
+north_base,nd=canvas("chair_north_base",32,40)
+chair_wheels(nd,32)
+panel(nd,5,9,23,13,"#71958a","#9fb5a0","#436c67")
+front,fd=canvas("chair_front",32,40)
+panel(fd,6,8,21,21,"#36595b","#88a59a","#25474a")
+panel(fd,9,11,15,13,"#567e79","#71958a","#436c67")
+fd.line((2,18,2,27,6,27),C["ink"],2)
+fd.line((29,18,29,27,26,27),C["ink"],2)
+north,nd=canvas("chair_north",32,40)
+north.alpha_composite(north_base)
+north.alpha_composite(front)
 
 im,d=canvas("plant",32,64)
 plant(d,1,1,1)
@@ -402,7 +426,7 @@ for style in range(3):
                     sit=frame==5
                     phase=[0,-1,0,1,0,0][frame]
                     bob=1 if frame in (2,4) else 0
-                    head_y=8+bob+(3 if sit else 0)
+                    head_y=8+bob+(1 if sit else 0)
                     body_y=head_y+13
                     # Small outline and shoulder silhouette.
                     box(d,(10,body_y,22,body_y+12),C["ink"])
@@ -416,16 +440,33 @@ for style in range(3):
                         d.line((14,body_y+3,14,body_y+6),"#ece1ca")
                         d.line((18,body_y+3,18,body_y+6),"#ece1ca")
                         box(d,(14,body_y+9,18,body_y+10),SHIRT[1])
-                    # Arms change with the walking cycle.
-                    for ax,offset in [(8,phase),(23,-phase)]:
-                        box(d,(ax,body_y+2+offset,ax+2,body_y+8+offset),SHIRT[0],C["ink"])
-                        box(d,(ax,body_y+8+offset,ax+2,body_y+10+offset),SKIN[0])
+                    # Seated elbows bend forward toward the desk; walking arms
+                    # retain their original cycle.
+                    if sit and direction==3:
+                        for ax in (8,23):
+                            box(d,(ax,body_y-1,ax+2,body_y+5),SHIRT[0],C["ink"])
+                            box(d,(ax,body_y-4,ax+2,body_y-1),SKIN[0],C["ink"])
+                    else:
+                        for ax,offset in [(8,phase),(23,-phase)]:
+                            box(d,(ax,body_y+2+offset,ax+2,body_y+8+offset),SHIRT[0],C["ink"])
+                            box(d,(ax,body_y+8+offset,ax+2,body_y+10+offset),SKIN[0])
                     legs_y=body_y+12
                     if sit:
-                        box(d,(11,legs_y,15,legs_y+3),"#425c68")
-                        box(d,(18,legs_y,22,legs_y+3),"#425c68")
-                        box(d,(10,legs_y+3,15,legs_y+5),C["ink"])
-                        box(d,(18,legs_y+3,23,legs_y+5),C["ink"])
+                        if direction==3:
+                            # Thighs/feet tuck forward under the desk, hidden by
+                            # the chair back instead of dangling behind it.
+                            box(d,(10,legs_y-2,22,legs_y+1),"#425c68",C["ink"])
+                            for lx in (11,18):box(d,(lx,legs_y-5,lx+4,legs_y-3),C["ink"])
+                        elif direction in (1,2):
+                            knee=6 if direction==1 else 20
+                            box(d,(min(12,knee),legs_y,max(20,knee+5),legs_y+3),"#425c68",C["ink"])
+                            box(d,(knee,legs_y+3,knee+4,legs_y+6),"#465b68",C["ink"])
+                            box(d,(knee-1,legs_y+6,knee+6,legs_y+7),C["ink"])
+                        else:
+                            box(d,(10,legs_y,22,legs_y+3),"#425c68",C["ink"])
+                            for lx in (10,19):
+                                box(d,(lx,legs_y+3,lx+3,legs_y+6),"#465b68",C["ink"])
+                                box(d,(lx-1,legs_y+6,lx+5,legs_y+7),C["ink"])
                     else:
                         for lx,off in [(11,phase),(18,-phase)]:
                             box(d,(lx,legs_y,lx+4,legs_y+5+off),"#465b68")

@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.1.0
+
+- Generate modular multi-floor offices around aligned reception/elevator and
+  hallway foundations, using the existing renderer, movement and original art.
+- Add private/shared/open workspaces, meeting/break/empty rooms, and a catalog
+  contract for connections, walkability, collision and supported orientations.
+- Provision/release workstations from team membership; reconcile missed events,
+  grow capacity automatically, and prune only safe generated space.
+- Persist layout/ownership together with schema/revision and KV compare-and-set;
+  preserve manual rooms, desk IDs, character preferences and custom legacy wings.
+- Add administrator blueprint building mode with placement previews, room/floor
+  naming, assignment/swaps, mirroring, replacement and expansion controls.
+- Make E cycle all nearby clickable map targets, including colleagues, without
+  capturing chat typing; retain the action wheel's keyboard navigation.
+- Simplify the footer connection status and remove the default attendance tagline.
+- Remove the title/header and LIVE badge; retain Exit office in the controls bar.
+- Separate host-independent generation/occupants and injected-asset rendering
+  from Mattermost adapters; reserve typed non-human occupant identities.
+- Cover organizations up to 500 occupants, all room orientations, migration,
+  persistence/concurrency failures, collision parity and browser regressions.
+- Focus tools immediately after opening them from the office menu so Escape
+  reliably closes Help and returns keyboard control on touch layouts.
+
 ## 1.0.6
 
 - Reduce the starter office footprint by 68%, from 52×40 to 28×24 tiles.

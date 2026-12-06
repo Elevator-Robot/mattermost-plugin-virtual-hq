@@ -80,6 +80,11 @@ func (p *Plugin) admin(w http.ResponseWriter, r *http.Request, uid string) {
 }
 
 func (p *Plugin) validateSettings(s Settings) error {
+	if s.Building != nil {
+		if err := s.Building.Validate(); err != nil {
+			return err
+		}
+	}
 	if len(s.EligibleTeamIDs) > 20 || s.InactivitySeconds < 60 || s.InactivitySeconds > 3600 || len(s.Accessories) < 1 || len(s.Accessories) > 4 || !slices.Contains(s.Accessories, 0) || len(s.RoomChannels) > 20 {
 		return errors.New("use 1–60 inactivity minutes, up to 20 teams, and include the no-accessory option")
 	}
@@ -138,6 +143,14 @@ func (p *Plugin) adminOffice(w http.ResponseWriter, r *http.Request, uid string,
 		fail(w, 403, "system administrator permission required")
 		return
 	}
+	if operation == "building" {
+		p.adminBuilding(w, r, uid, o)
+		return
+	}
+	if o.Building != nil && (operation == "layout" || operation == "desks") {
+		fail(w, 409, "use versioned building commands for a modular office")
+		return
+	}
 	if operation == "layout" && r.Method == "PUT" {
 		var l Layout
 		if decode(w, r, &l) != nil {
@@ -146,6 +159,10 @@ func (p *Plugin) adminOffice(w http.ResponseWriter, r *http.Request, uid string,
 		}
 		if l.Version != o.Layout.Version {
 			fail(w, 409, "layout changed; reload before saving")
+			return
+		}
+		if l.Building != nil {
+			fail(w, 400, "modular building state cannot be imported through the static layout editor")
 			return
 		}
 		if err := validateLayout(l); err != nil {

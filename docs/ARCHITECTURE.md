@@ -30,9 +30,11 @@ coordinates. Click destinations, seating, coffee, emoji, floor changes, and desk
 operations are validated server-side. Movement expires after 450 ms without
 input. Disconnect detection is 35 seconds; inactivity defaults to 300 seconds.
 
-Only preferences/configuration/desk ownership are persisted. Positions and
+Preferences/configuration and versioned modular layouts/desk ownership are persisted. Positions and
 ephemeral speech never reach KV. A mutex serializes local world/assignment
-changes; configuration updates use KV compare-and-set and layouts use versions.
+changes; configuration updates use KV compare-and-set. Modular layout and
+occupant ownership commit together in one CAS record; stale edits reload the
+authoritative record. See [module boundaries and migration](MODULAR_OFFICE.md).
 The plugin refuses clustered activation rather than running competing authorities.
 
 Custom Mattermost events go only to current office viewers, addressed per user
@@ -41,7 +43,7 @@ normalized to the SDK's registered Gob types before the RPC boundary. Full
 sanitized rosters are sent on membership/appearance/status changes;
 ordinary movement sends only changed position fields. Unchanged ticks send
 nothing. Membership-removal hooks revoke recipients immediately. Roster refreshes
-every minute while viewed; Mattermost presence refreshes every 15 seconds.
+every minute even without viewers for modular offices; Mattermost presence refreshes every 15 seconds.
 Heartbeats do not update inactivity. No idle timing is returned to users/admins.
 
 ## Webapp

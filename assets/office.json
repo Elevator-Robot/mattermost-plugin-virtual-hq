@@ -1080,9 +1080,69 @@
         "h": 32
       }
     },
-    "plant": {
+    "chair_north_base": {
       "frame": {
         "x": 880,
+        "y": 34,
+        "w": 32,
+        "h": 40
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 32,
+        "h": 40
+      },
+      "sourceSize": {
+        "w": 32,
+        "h": 40
+      }
+    },
+    "chair_front": {
+      "frame": {
+        "x": 914,
+        "y": 34,
+        "w": 32,
+        "h": 40
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 32,
+        "h": 40
+      },
+      "sourceSize": {
+        "w": 32,
+        "h": 40
+      }
+    },
+    "chair_north": {
+      "frame": {
+        "x": 948,
+        "y": 34,
+        "w": 32,
+        "h": 40
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 32,
+        "h": 40
+      },
+      "sourceSize": {
+        "w": 32,
+        "h": 40
+      }
+    },
+    "plant": {
+      "frame": {
+        "x": 982,
         "y": 34,
         "w": 32,
         "h": 64

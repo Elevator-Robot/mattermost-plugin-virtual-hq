@@ -44,8 +44,15 @@ func (p *Plugin) run() {
 			p.mu.Unlock()
 		case now := <-roster.C:
 			p.mu.Lock()
+			if p.master && p.settings.Enabled && p.settings.Building != nil {
+				for _, tid := range p.settings.EligibleTeamIDs {
+					if _, err := p.office(tid); err != nil {
+						p.API.LogWarn("Office initialization deferred", "team_id", tid)
+					}
+				}
+			}
 			for _, o := range p.offices {
-				if viewers(o) > 0 {
+				if p.master && p.settings.Enabled && slices.Contains(p.settings.EligibleTeamIDs, o.TeamID) && (viewers(o) > 0 || o.Building != nil) {
 					if err := p.refreshRoster(o); err != nil {
 						p.API.LogWarn("Virtual HQ roster refresh failed", "team_id", o.TeamID, "error", err.Error())
 					}
@@ -428,19 +435,35 @@ func (p *Plugin) act(o *Office, q *Player, a Action, now time.Time) error {
 
 // Membership hooks revoke recipients immediately; periodic refresh catches missed hooks.
 func (p *Plugin) UserHasLeftTeam(_ *plugin.Context, member *model.TeamMember, _ *model.User) {
+	if member == nil {
+		return
+	}
 	p.mu.Lock()
-	defer p.mu.Unlock()
 	if o := p.offices[member.TeamId]; o != nil {
 		delete(o.Players, member.UserId)
 		o.dirty = true
 	}
+	p.mu.Unlock()
+	p.reconcileMembership(member.TeamId)
 }
 func (p *Plugin) UserHasJoinedTeam(_ *plugin.Context, member *model.TeamMember, _ *model.User) {
+	if member != nil {
+		p.reconcileMembership(member.TeamId)
+	}
+}
+
+func (p *Plugin) UserHasBeenDeactivated(_ *plugin.Context, user *model.User) {
+	if user == nil {
+		return
+	}
 	p.mu.Lock()
-	defer p.mu.Unlock()
-	if o := p.offices[member.TeamId]; o != nil {
-		if err := p.refreshRoster(o); err != nil {
-			p.API.LogWarn("Virtual HQ could not assign a new desk", "error", err.Error())
-		}
+	teams := append([]string(nil), p.settings.EligibleTeamIDs...)
+	for _, o := range p.offices {
+		delete(o.Players, user.Id)
+		o.dirty = true
+	}
+	p.mu.Unlock()
+	for _, tid := range teams {
+		p.reconcileMembership(tid)
 	}
 }

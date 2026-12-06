@@ -1,12 +1,15 @@
-import React, {useCallback, useEffect, useRef, useState} from 'react';
+import React, {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
 import type {Action, Avatar, GameAPI, Player, Point, Registry, Selection, Settings, Snapshot, Store} from './types';
-import {ID, asset, base, bus, loadEngine, OfficeClient, request, socialMessage, stateMessage} from './api';
-import {ACCESSORY_NAMES, csrfHeaders, HAIR_NAMES, HAIRS, SHIRTS, SKINS, STATUS} from './world';
+import {ID, asset, base, bus, loadEngine, OfficeClient, request, socialMessage, stateMessage, csrfHeaders} from './api';
+import {ACCESSORY_NAMES, HAIR_NAMES, HAIRS, SHIRTS, SKINS, STATUS, keyboardTargets} from './world';
 import {paintAvatar} from './avatar';
 import styles from './style.css';
 import {ActionWheel, type WheelItem} from './wheel';
+import {BuildingMode} from './building';
+import {OfficeMenu,type OfficeMenuItem} from './office-menu';
+import {RoomChat} from './room-chat';
 
-type Panel = 'welcome' | 'people' | 'customize' | 'map' | 'settings' | 'help' | 'profile' | 'room' | 'admin';
+type Panel = 'welcome' | 'people' | 'customize' | 'map' | 'settings' | 'help' | 'profile' | 'room' | 'admin' | 'building';
 const OPEN = 'erhq-open';
 const WARDROBE: Record<string, {label: string; choices: string[]}> = {
     skin:{label:'Skin tones',choices:SKINS.map((_,i)=>`Tone ${i+1}`)},
@@ -108,7 +111,8 @@ function Admin({data, teamID, report, refresh}: {data?: Snapshot; teamID: string
             </fieldset>
             <button className="erhq-primary" disabled={busy}>Save office settings</button>
         </form>
-        {data && <><details><summary>Assign or swap a desk</summary>
+        {data?.layout.building && <p className="erhq-note">Use Building mode in the toolbar for versioned placement, naming, expansion rules, and workstation assignments. Advanced static-layout replacement is disabled for modular offices.</p>}
+        {data && !data.layout.building && <><details><summary>Assign or swap a desk</summary>
             <label>Employee<select value={deskUser} onChange={(e) => setDeskUser(e.target.value)}>{data.players.map((p) => <option key={p.user_id} value={p.user_id}>{p.name} · desk {p.desk_id}</option>)}</select></label>
             <label>Desk<select value={deskID} onChange={(e) => setDeskID(+e.target.value)}>{data.layout.desks.map((d) => <option key={d.id} value={d.id}>Desk {d.id} · {d.floor}</option>)}</select></label>
             <p className="erhq-note">If occupied, both owners swap desks. Characters walk home.</p>
@@ -135,9 +139,11 @@ function Office({teamID, teamName, teamSlug, exit}: {teamID: string; teamName: s
     const closeWheel=useCallback(()=>{setWheel(undefined);host.current?.focus();},[]);
     const [notice, setNotice] = useState(''), [error, setError] = useState(''), [fatal, setFatal] = useState(false);
     const [ready, setReady] = useState(false), [speech, setSpeech] = useState('');
+    const [chatOpen,setChatOpen]=useState(false);
     const [adminAccess, setAdminAccess] = useState(false);
     const [reduced, setReduced] = useState(window.matchMedia('(prefers-reduced-motion: reduce)').matches), [names, setNames] = useState(true);
     const host = useRef<HTMLDivElement>(null), dialog = useRef<HTMLElement>(null);
+    const focusPanel = useRef(false);
     const game = useRef<GameAPI>(), client = useRef<OfficeClient>(), current = useRef<Snapshot>();
     const initial = useRef<Snapshot>();
     const lastActivity = useRef(0);
@@ -154,7 +160,10 @@ function Office({teamID, teamName, teamSlug, exit}: {teamID: string; teamName: s
         game.current?.cancelInteraction(); game.current?.control(0,0); void client.current?.action(a);
     };
     const refresh = () => {if (fatal) client.current?.resume(); else if (client.current) request<Snapshot>(client.current.path()).then(accept).catch((e) => setError(e.message));};
-    function accept(s: Snapshot) {current.current=s; setData(s); game.current?.update(s);}
+    function accept(s: Snapshot) {
+        if(current.current && s.layout.version<current.current.layout.version) return;
+        current.current=s; setData(s); game.current?.update(s);
+    }
     function select(s: Selection, at?: Point) {game.current?.cancelInteraction(); game.current?.control(0,0); setSelection(s); setWheel({selection:s,at,emoji:false,page:0});}
     useEffect(() => {
         const opener = document.activeElement as HTMLElement | null;
@@ -210,7 +219,7 @@ function Office({teamID, teamName, teamSlug, exit}: {teamID: string; teamName: s
             if (cancelled || !host.current || game.current || !initial.current) return;
             game.current=window.ElevatorRobotHQ!.createOfficeGame(host.current, current.current || initial.current, {
                 input: (x,y) => client.current?.control(x,y), action, select, ready: () => setReady(true), error: setError,
-            });
+            }, {asset});
         }).catch((e) => {if (!cancelled) setError(e.message);});
         return () => {cancelled=true;};
     }, [Boolean(data)]);
@@ -218,9 +227,20 @@ function Office({teamID, teamName, teamSlug, exit}: {teamID: string; teamName: s
     useEffect(() => {game.current?.pause(fatal || document.hidden);}, [fatal,ready]);
     useEffect(() => {
         const keydown = (e: KeyboardEvent) => {
+            const officeMenu=(e.target as HTMLElement).closest('.erhq-office-menu');
+            if(officeMenu?.querySelector('[role="menu"]'))return;
             const typing=(e.target as HTMLElement).closest('input,textarea,select,[contenteditable="true"]');
             if(!typing && !e.ctrlKey && !e.altKey && !e.metaKey && !e.repeat) {
                 const key=e.key.toLowerCase();
+                if(key==='e' && current.current) {
+                    const targets=keyboardTargets(current.current);
+                    e.preventDefault();e.stopPropagation();
+                    const previous=wheel ? targets.findIndex(s=>s.kind===wheel.selection.kind && s.id===wheel.selection.id) : -1;
+                    const target=targets[(previous+1)%targets.length];
+                    if(target) select(target);
+                    else report('Move closer to a person, room, desk, or object to interact.');
+                    return;
+                }
                 if((key==='c' || key==='f1') && current.current) {
                     e.preventDefault();e.stopPropagation();
                     const id=current.current.self_id;
@@ -236,16 +256,28 @@ function Office({teamID, teamName, teamSlug, exit}: {teamID: string; teamName: s
                     host.current?.focus();
                     return;
                 }
-                if(key==='enter' && (e.target===host.current || e.target===dialog.current) && current.current?.features.speech) {
+                if(key==='enter' && (e.target===host.current || e.target===dialog.current) &&
+                    (current.current?.features.speech || dialog.current?.querySelector('#erhq-room-message'))) {
                     e.preventDefault();e.stopPropagation();game.current?.control(0,0);
-                    dialog.current?.querySelector<HTMLInputElement>('#erhq-speech')?.focus();
+                    const roomMessage=dialog.current?.querySelector<HTMLTextAreaElement>('#erhq-room-message');
+                    if(roomMessage){roomMessage.focus();return;}
+                    setChatOpen(true);
+                    requestAnimationFrame(()=>dialog.current?.querySelector<HTMLInputElement>('#erhq-speech')?.focus());
                     return;
                 }
             }
             if(e.key==='Escape' && typing) {
-                e.preventDefault();e.stopPropagation();host.current?.focus();return;
+                e.preventDefault();e.stopPropagation();
+                if((e.target as HTMLElement).id==='erhq-speech')setChatOpen(false);
+                host.current?.focus();return;
             }
-            if (e.key==='Escape') {e.preventDefault(); e.stopPropagation(); if(wheel) closeWheel(); else if (panel==='welcome') exit(); else setPanel('welcome');}
+            if (e.key==='Escape') {
+                e.preventDefault();e.stopPropagation();
+                if(wheel)closeWheel();
+                else if(chatOpen){setChatOpen(false);host.current?.focus();}
+                else if(panel==='welcome')exit();
+                else {setPanel('welcome');host.current?.focus();}
+            }
             if (e.key==='Tab' && dialog.current) {
                 const targets = [...dialog.current.querySelectorAll<HTMLElement>('button:not(:disabled), input, select, textarea, [tabindex="0"]')].filter((e) => e.offsetParent!==null);
                 const first=targets[0], last=targets.at(-1);
@@ -255,7 +287,7 @@ function Office({teamID, teamName, teamSlug, exit}: {teamID: string; teamName: s
         };
         const node=dialog.current; node?.addEventListener('keydown',keydown);
         return () => node?.removeEventListener('keydown',keydown);
-    }, [panel,exit,wheel,closeWheel]);
+    }, [panel,exit,wheel,closeWheel,chatOpen]);
 
     function navigate(path: string) {
         exit();
@@ -274,10 +306,18 @@ function Office({teamID, teamName, teamSlug, exit}: {teamID: string; teamName: s
     const people=data?.players || [];
     const online=people.filter((p) => p.status!=='offline').length;
     const show = (p: Panel) => {
-        const fromWheel=!!dialog.current?.querySelector('.erhq-wheel');
-        setWheel(undefined);game.current?.cancelInteraction();game.current?.control(0,0); setPanel(p);
-        if(fromWheel) requestAnimationFrame(()=>dialog.current?.querySelector<HTMLElement>('.erhq-panel-body button:not(:disabled),.erhq-panel-body input,.erhq-panel-body select')?.focus());
+        const restoreFocus=!!dialog.current?.querySelector('.erhq-wheel') || !!document.activeElement?.closest('.erhq-office-menu');
+        focusPanel.current=restoreFocus;
+        setChatOpen(false);setWheel(undefined);game.current?.cancelInteraction();game.current?.control(0,0); setPanel(p);
     };
+    useLayoutEffect(()=>{
+        if(focusPanel.current){
+            focusPanel.current=false;
+            const target=dialog.current?.querySelector<HTMLElement>('.erhq-panel-body button:not(:disabled),.erhq-panel-body input,.erhq-panel-body select')
+                 || dialog.current?.querySelector<HTMLElement>('.erhq-panel-header button') || host.current;
+            target?.focus();
+        }
+    });
     const openChannel = (room: string, call=false) => {
         const channel=data?.channels[room];
         if (channel) navigate(`/${teamSlug}/channels/${encodeURIComponent(channel.slug || channel.id)}${call ? '?join_call=true' : ''}`);
@@ -344,7 +384,7 @@ function Office({teamID, teamName, teamSlug, exit}: {teamID: string; teamName: s
             const channel=data.channels[roomID],room=roomID;
             if(channel) {
                 add(`Open ${channel.name}`,'#',()=>openChannel(room));
-                if(room==='conference' && data.features.calls) add('Open Mattermost call','☎',()=>openChannel(room,true));
+                if((room==='conference' || data.layout.building?.tiles.some(t=>t.id===room && t.type==='meeting')) && data.features.calls) add('Open Mattermost call','☎',()=>openChannel(room,true));
             }
             add('Room info','ⓘ',()=>{setSelection({kind:'room',id:room});show('room');});
         }
@@ -356,14 +396,23 @@ function Office({teamID, teamName, teamSlug, exit}: {teamID: string; teamName: s
         return {title,items};
     }
     const wheelView=wheelContent();
-    return <div className="erhq-overlay"><section className="erhq" role="dialog" aria-modal="true" aria-labelledby="erhq-title" tabIndex={-1} ref={dialog} onPointerDown={activity} onKeyDown={activity}>
-        <header className="erhq-header"><div className="erhq-logo"><RobotIcon/></div><div><span className="erhq-eyebrow">ELEVATOR ROBOT · {teamName}</span><h2 id="erhq-title">The Office<span className="erhq-live">LIVE</span></h2></div><div className="erhq-header-meta"><span className="erhq-status-dot"/>{online} online <span>·</span> Floor {self?.floor==='hq'?'01':self?.floor || '01'}</div><button className="erhq-exit" onClick={exit}>Exit office <span aria-hidden="true">↗</span></button></header>
+    const menuItems:OfficeMenuItem[]=[
+        {label:'Customize character',shortcut:'C',disabled:!data,run:()=>show('customize')},
+        {label:'People',shortcut:'O',disabled:!data,run:()=>show('people')},
+        {label:'Office map',shortcut:'M',disabled:!data,run:()=>{show('map');game.current?.map();}},
+    ];
+    if(data?.admin && data.layout.building)menuItems.push({label:'Building mode',run:()=>show('building')});
+    if(data?.features.speech)menuItems.push({label:'Temporary speech',run:()=>{
+        game.current?.control(0,0);setChatOpen(true);
+        requestAnimationFrame(()=>dialog.current?.querySelector<HTMLInputElement>('#erhq-speech')?.focus());
+    }});
+    menuItems.push({label:'Settings',run:()=>show('settings')},{label:'Help and controls',run:()=>show('help')});
+    return <div className="erhq-overlay"><section className="erhq" role="dialog" aria-modal="true" aria-label="Virtual office" tabIndex={-1} ref={dialog} onPointerDown={activity} onKeyDown={activity}>
         <nav className="erhq-toolbar" aria-label="Office controls">
             <button className="erhq-primary" disabled={!ready || fatal} onClick={() => {action({kind:'return'}); report('Taking the scenic route back to your desk.');}}>⌂ Return to Desk</button>
-            <button aria-pressed={panel==='customize'} onClick={() => show('customize')}>✦ Customize Character</button>
-            <button aria-pressed={panel==='people'} onClick={() => show('people')}>♙ Online Users <span className="erhq-count">{online}</span></button>
-            <button aria-pressed={panel==='map'} onClick={() => {show('map'); game.current?.map();}}>▦ Office Map</button>
-            <span className="erhq-spacer"/><button aria-label="Settings" onClick={() => show('settings')}>⚙</button><button aria-label="Help and Controls" onClick={() => show('help')}>?</button>
+            <span className="erhq-spacer"/>
+            <OfficeMenu items={menuItems} opening={()=>{setWheel(undefined);game.current?.cancelInteraction();game.current?.control(0,0);}}/>
+            <button className="erhq-exit" onClick={exit}>Exit office <span aria-hidden="true">↗</span></button>
         </nav>
         {error && <div className="erhq-error" role="alert">{error}{fatal && <button onClick={() => {setFatal(false); client.current?.resume();}}>Re-enter office</button>}</div>}
         <main className="erhq-main"><div className="erhq-world">
@@ -374,34 +423,36 @@ function Office({teamID, teamName, teamSlug, exit}: {teamID: string; teamName: s
             <div className="erhq-touch" aria-label="Touch movement controls">{[['↑',0,-1],['←',-1,0],['↓',0,1],['→',1,0]].map(([label,x,y]) => <button key={label} aria-label={`Move ${{'↑':'up','←':'left','↓':'down','→':'right'}[label]}`} onPointerDown={(e) => {e.currentTarget.setPointerCapture(e.pointerId); game.current?.control(+x,+y);}} onPointerUp={() => game.current?.control(0,0)} onPointerCancel={() => game.current?.control(0,0)}>{label}</button>)}</div>
             {wheelView && wheel && <ActionWheel title={wheelView.title} items={wheelView.items} anchor={wheel.at} close={closeWheel}
                 back={wheel.emoji?()=>setWheel({...wheel,emoji:false,page:0}):undefined}/>}
-        </div><aside className="erhq-sidebar" aria-label="Office side panel">
-            {panel!=='welcome' && <div className="erhq-panel-header"><span className="erhq-eyebrow">{panel.toUpperCase()}</span><button aria-label="Back to welcome" onClick={() => show('welcome')}>✕</button></div>}
+            {chatOpen && data?.features.speech && <form className="erhq-speech erhq-floating-speech" onSubmit={(e) => {e.preventDefault(); if (speech.trim()) {action({kind:'speech',text:speech.trim()}); setSpeech('');}}}>
+                <label htmlFor="erhq-speech">Disappears in 6s</label><div><input id="erhq-speech" value={speech} maxLength={120} placeholder="Message…" onChange={(e) => setSpeech(e.target.value)}/><button aria-label="Send temporary message" disabled={!speech.trim()}>↑</button><button type="button" aria-label="Close message composer" onClick={()=>{setChatOpen(false);host.current?.focus();}}>✕</button></div><small>Not a Mattermost message. Not stored.</small>
+            </form>}
+        </div>{panel!=='welcome' && <section className="erhq-tools" role="dialog" aria-label="Office tools">
+            <div className="erhq-panel-header"><span className="erhq-eyebrow">{panel.toUpperCase()}</span><button aria-label="Close panel" onClick={() => {show('welcome');host.current?.focus();}}>✕</button></div>
             <div className="erhq-panel-body">
-                {panel==='welcome' && <><h3>People</h3>
-                    <div>{people.map((p) => <button className="erhq-person" key={p.user_id} onClick={() => select({kind:'player',id:p.user_id})}><span className="erhq-status-dot" style={{background:STATUS[p.status]}}/><strong>{p.name}</strong><small>{p.status==='dnd'?'do not disturb':p.status}</small></button>)}</div>
-                </>}
                 {panel==='people' && <><h3>People</h3><p>{online} online · {people.filter((p) => p.viewing).length} viewing the office</p>{people.map((p) => <button className="erhq-person" key={p.user_id} onClick={() => select({kind:'player',id:p.user_id})}><span className="erhq-status-dot" style={{background:STATUS[p.status]}}/><strong>{p.name}</strong><small>{p.status==='dnd'?'DND':p.status}</small></button>)}<p className="erhq-note">Presence is Mattermost’s status, not an inference from office movement.</p></>}
                 {panel==='customize' && data && <Customizer data={data} report={report} saved={(a) => {accept({...data,players:data.players.map((p) => p.user_id===data.self_id?{...p,avatar:a}:p)});}}/>}
                 {panel==='map' && data && <><h3>Around the workshop</h3><p>Click a room for its people and channel.</p>{data.layout.rooms.map((room) => <button key={room.id} className="erhq-room" onClick={() => select({kind:'room',id:room.id})}><strong>{room.name}</strong><small>{room.id==='reception'?'Say hello. Read the latest.':room.id==='engineering'?'A home for every builder.':room.id==='break'?'Recharge your human batteries.':room.id==='conference'?'Make space for a conversation.':'Turn a what-if into a shipped-it.'}</small></button>)}<button onClick={() => game.current?.map()}>Fit whole office</button></>}
                 {panel==='settings' && <><h3>A comfortable workspace</h3><label className="erhq-check"><input type="checkbox" checked={reduced} onChange={(e) => setReduced(e.target.checked)}/>Reduce motion</label><label className="erhq-check"><input type="checkbox" checked={names} onChange={(e) => setNames(e.target.checked)}/>Show character names</label><p className="erhq-note">Rendering pauses when this tab is hidden. Your character walks home; your Mattermost status is unchanged.</p>{(data?.admin || adminAccess) && <button className="erhq-primary" onClick={() => show('admin')}>Administration</button>}<button onClick={() => show('help')}>Help and accessibility</button></>}
                 {panel==='admin' && (data?.admin || adminAccess) && <Admin data={data} teamID={teamID} report={report} refresh={refresh}/>}
+                {panel==='building' && data?.admin && data.layout.building && <BuildingMode data={data} saved={accept} report={report} exit={()=>show('welcome')}/>}
                 {panel==='help' && <><h3>Make yourself at home</h3><dl>
                     <dt>Move</dt><dd>WASD / arrows while the office canvas is focused, or click a walkable tile.</dd>
                     <dt>Touch</dt><dd>Tap a destination or use the directional pad.</dd>
-                    <dt>Interact</dt><dd>Click a character or object. E selects the nearest object.</dd>
+                    <dt>Interact</dt><dd>Click a person, room, desk, chair, or object—or press E nearby. Press E again to cycle nearby targets, then use arrows and Enter in the action wheel. Typing in chat never activates interactions.</dd>
                     <dt>Your character</dt><dd>C opens your character wheel; F1 also selects yourself. Choose Customize, sit/stand, or an emoji. Press C again or Escape to close.</dd>
-                    <dt>Map and people</dt><dd>M toggles the office map. O toggles the people list.</dd>
-                    <dt>Message</dt><dd>Enter focuses the message field from the map. Escape returns to movement. Shortcuts do not run while typing.</dd>
+                    <dt>Office menu</dt><dd>Character, people, map, building mode, settings and help are in the Office menu. Tools open separately from the current room chat.</dd>
+                    <dt>Room chat</dt><dd>The right panel follows your current room and shows its linked Mattermost channel. Messages sent there are stored in Mattermost; entering a room never joins a channel automatically.</dd>
+                    <dt>Map and people</dt><dd>M toggles the office map. O toggles the people list. Close a panel with ✕ or Escape.</dd>
+                    <dt>Message</dt><dd>Enter focuses room chat when available, otherwise temporary speech. Escape returns to movement. Shortcuts do not run while typing.</dd>
                     <dt>Camera</dt><dd>Follows you by default. Scroll to zoom. Middle/right drag or Space + drag to pan and pause follow. ◎ resumes following you. Office Map shows the widest interior view.</dd>
                     <dt>Keyboard</dt><dd>Tab cycles controls. Arrow keys navigate the action wheel; Enter chooses an action. Escape goes back, then exits. All people and rooms are also listed here.</dd>
                     <dt>Going home</dt><dd>Return to Desk walks you home. So do {Math.round((data?.inactivity_seconds || 300)/60)} minutes without office activity, closing, navigating away, or disconnecting.</dd>
-                </dl><p className="erhq-note">Office messages disappear after six seconds and are never Mattermost posts. Calls require your explicit action and use Mattermost’s own controls. No activity history is stored.</p></>}
+                </dl><p className="erhq-note">Temporary speech disappears after six seconds and is not stored. Room-chat messages are normal stored Mattermost posts. Calls require your explicit action and use Mattermost’s own controls. No movement history is stored.</p></>}
                 {panel==='profile' && selection?.kind==='player' && <ProfileDetails userID={selection.id}/>}
                 {panel==='room' && selection?.kind==='room' && data && roomPanel(selection.id)}
             </div>
-            {data?.features.speech && <form className="erhq-speech" onSubmit={(e) => {e.preventDefault(); if (speech.trim()) {action({kind:'speech',text:speech.trim()}); setSpeech('');}}}><label htmlFor="erhq-speech">Disappears in 6s</label><div><input id="erhq-speech" value={speech} maxLength={120} placeholder="Message…" onChange={(e) => setSpeech(e.target.value)}/><button aria-label="Send temporary message" disabled={!speech.trim()}>↑</button></div><small>Not a Mattermost message. Not stored.</small></form>}
-        </aside></main>
-        <footer className="erhq-footer"><span><span className="erhq-status-dot"/>{fatal?'Reconnection needed':ready?'Connected to our little world':'Joining the office…'}</span><span role="status" aria-live="polite">{notice || 'Your desk is a home base, not an attendance record.'}</span><button onClick={() => show('help')}>Controls &amp; privacy</button></footer>
+        </section>}<RoomChat data={data}/></main>
+        <footer className="erhq-footer"><span><span className="erhq-status-dot"/>{fatal?'Reconnection needed':ready?'Connected':'Joining the office…'}</span><span role="status" aria-live="polite">{notice}</span><button onClick={() => show('help')}>Controls &amp; privacy</button></footer>
     </section></div>;
 }
 

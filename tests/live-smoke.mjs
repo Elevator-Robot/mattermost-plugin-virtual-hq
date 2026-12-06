@@ -68,7 +68,8 @@ try {
     await expect(office).toBeVisible({timeout:30000});
     await expect(page.locator('.erhq-loading')).toBeHidden({timeout:30000});
     await expect(page.locator('.erhq-canvas canvas')).toBeVisible();
-    await expect(office.getByRole('heading',{name:/^The Office/})).toBeVisible();
+    await expect(page.getByRole('dialog',{name:'Virtual office',exact:true})).toBeVisible();
+    await expect(office.locator('.erhq-header,.erhq-live')).toHaveCount(0);
     expect(await page.evaluate(()=>window.ElevatorRobotHQ?.version)).toBe(expectedVersion);
     await expect.poll(()=>page.evaluate(()=>window.officeActorZoom)).toBeCloseTo(2.4);
     result.plugin_version=expectedVersion;
@@ -99,7 +100,7 @@ try {
     })).toBe(true);
     await page.keyboard.up('ArrowRight');
     result.checks.push('real Mattermost WebSocket movement event and directional input');
-    result.checks.push('The Office title, 2.4x default zoom, and player-follow during movement');
+    result.checks.push('header-free office, 2.4x default zoom, and player-follow during movement');
     await office.getByRole('button',{name:/Customize Character/}).click();
     await expect(office.getByRole('combobox',{name:'Hair',exact:true})).toBeVisible();
     await office.getByRole('button',{name:'Save character'}).click();

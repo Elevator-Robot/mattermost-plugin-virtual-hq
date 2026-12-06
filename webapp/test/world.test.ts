@@ -4,6 +4,13 @@ import {readFileSync} from 'node:fs';
 import {canWalk,colliders,direction,walls,wallTiles,gridWall,approachPoint,interactionTarget,targetDistance,playerStepClear} from '../src/world';
 import type {Layout,Snapshot,Selection,Player} from '../src/types';
 const layout=JSON.parse(readFileSync('server/default-office.json','utf8')) as Layout;
+test('modular client walls, doorways, furniture and void exactly match Go collision projection',()=>{
+    const fixture=JSON.parse(readFileSync('tests/fixtures/modular-office.json','utf8')) as {layout:Layout;collision:Record<string,string[]>};
+    for(const [floor,rows] of Object.entries(fixture.collision)) {
+        const blocks=colliders(fixture.layout,floor);
+        rows.forEach((row,y)=>[...row].forEach((cell,x)=>assert.equal(canWalk(fixture.layout,blocks,x+0.5,y+0.5),cell==='1',`${floor} ${x},${y}`)));
+    }
+});
 test('player collision matches server swept circles and permits passing or overlap recovery',()=>{
     const self={user_id:'self',floor:'hq',x:10.5,y:10.5} as Player;
     const other={user_id:'other',floor:'hq',x:12.5,y:10.5,status:'offline',posture:'sitting'} as Player;
