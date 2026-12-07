@@ -340,15 +340,16 @@ test('modular building renders and administrator blueprint previews placement an
     await officeMenu(page,'Building mode');
     await expect(page.getByRole('heading',{name:'A little room to grow'})).toBeVisible();
     await page.getByRole('button',{name:'Empty room Shared space'}).click();
+    await page.getByText('Connection shortcuts · keyboard placement',{exact:true}).click();
     await page.getByRole('button',{name:'left connection 1: Meeting room'}).click();
-    await expect(page.getByRole('button',{name:'Place room',exact:true})).toHaveCount(0);
+    await expect(page.getByRole('button',{name:'Apply room changes',exact:true})).toBeVisible();
     await expect(page.getByRole('button',{name:'Remove room',exact:true})).toBeDisabled();
     await page.getByRole('button',{name:'right connection 2: empty'}).click();
     await expect(page.getByText('Valid placement · connected and within capacity.',{exact:true})).toBeVisible();
     const revision=data.layout.building.revision;
     await page.getByRole('button',{name:'Place room',exact:true}).click();
     await expect.poll(()=>calls.findLast(c=>c.path.endsWith('/building') && c.method==='POST')?.body)
-        .toMatchObject({kind:'attach',type:'empty',bay:1,side:'right',revision});
+        .toMatchObject({kind:'place',type:'empty',y:16,side:'right',revision});
     await expect(page.getByRole('status').filter({hasText:'Building saved and synchronized.'})).toBeVisible();
     await page.getByRole('button',{name:'Fit office map',exact:true}).click();
     await page.evaluate(()=>new Promise(resolve=>{let n=0;function frame(){if(++n===4)resolve();else requestAnimationFrame(frame);}requestAnimationFrame(frame);}));
@@ -358,6 +359,85 @@ test('modular building renders and administrator blueprint previews placement an
     await page.getByRole('button',{name:'Exit building mode',exact:true}).click();
     await expect(page.getByRole('dialog',{name:'Office tools'})).toHaveCount(0);
     expect(errors).toEqual([]);
+});
+test('room blocks preview desk sizing, rotation, invalid resizing and keyboard cancellation',async({page})=>{
+    const {calls,errors}=await setup(page,{modular:true});
+    await officeMenu(page,'Building mode');
+    await page.getByRole('button',{name:'Shared office 4 workstations',exact:true}).click();
+    await page.getByText('Connection shortcuts · keyboard placement',{exact:true}).click();
+    await page.getByRole('button',{name:'right connection 2: empty',exact:true}).click();
+    await page.getByLabel('Desks in office',{exact:true}).fill('2');
+    await expect(page.getByLabel('Room width',{exact:true})).toHaveValue('10');
+    await expect(page.getByLabel('Room length',{exact:true})).toHaveValue('7');
+    const grid=page.getByRole('group',{name:'Room block grid',exact:true});
+    await grid.focus();await page.keyboard.press('r');
+    await expect(page.getByLabel('Room width',{exact:true})).toHaveValue('7');
+    await expect(page.getByLabel('Room length',{exact:true})).toHaveValue('10');
+    await page.getByLabel('Room length',{exact:true}).fill('7');
+    await expect(page.locator('.erhq-room-ghost')).toHaveAttribute('data-valid','false');
+    await expect(page.getByRole('button',{name:'Place room',exact:true})).toBeDisabled();
+    await page.getByRole('button',{name:'Fit to contents',exact:true}).click();
+    await expect(page.locator('.erhq-room-ghost')).toHaveAttribute('data-valid','true');
+    await grid.focus();await page.keyboard.press('Escape');
+    await expect(page.locator('.erhq-room-ghost')).toHaveCount(0);
+    expect(calls.filter(c=>c.path.endsWith('/building')&&c.method==='POST')).toHaveLength(0);
+    expect(errors).toEqual([]);
+});
+test('whole room pointer dragging and corner resizing save only valid snapped footprints',async({page})=>{
+    const {calls,errors}=await setup(page,{modular:true});
+    await officeMenu(page,'Building mode');
+    const grid=page.getByRole('group',{name:'Room block grid',exact:true});
+    await grid.scrollIntoViewIfNeeded();
+    async function screen(x,y) {
+        return grid.evaluate((node,{x,y})=>{
+            const p=node.createSVGPoint();p.x=x;p.y=y;
+            const q=p.matrixTransform(node.getScreenCTM());return {x:q.x,y:q.y};
+        },{x,y});
+    }
+    const start=await screen(8,19),blocked=await screen(23,12);
+    await page.mouse.move(start.x,start.y);await page.mouse.down();
+    await page.mouse.move(blocked.x,blocked.y,{steps:12});await page.mouse.up();
+    await expect(page.locator('.erhq-room-ghost')).toHaveAttribute('data-valid','false');
+    expect(calls.filter(c=>c.path.endsWith('/building')&&c.method==='POST')).toHaveLength(0);
+    await grid.focus();await page.keyboard.press('Escape');
+    const target=await screen(23,19);
+    await page.mouse.move(start.x,start.y);await page.mouse.down();
+    await page.mouse.move(target.x,target.y,{steps:12});await page.mouse.up();
+    await expect.poll(()=>calls.findLast(c=>c.path.endsWith('/building')&&c.method==='POST')?.body)
+        .toMatchObject({kind:'transform',id:'module-3',side:'right',y:14,desk_count:4});
+    // The transport mock deliberately retains the original geometry; resize the
+    // selected original block and inspect the independently submitted rectangle.
+    await page.getByRole('button',{name:'Room block: Shared office (module-3)',exact:true}).click();
+    const handle=page.getByRole('button',{name:'Resize selected room',exact:true});
+    await handle.scrollIntoViewIfNeeded();
+    const corner=await handle.boundingBox(),end=await screen(3,25);
+    await page.mouse.move(corner.x+corner.width/2,corner.y+corner.height/2);await page.mouse.down();
+    await page.mouse.move(end.x,end.y,{steps:12});await page.mouse.up();
+    await expect.poll(()=>calls.findLast(c=>c.path.endsWith('/building')&&c.method==='POST')?.body)
+        .toMatchObject({kind:'transform',width:11,height:11,desk_count:4});
+    expect(errors).toEqual([]);
+});
+test.describe('touch room editor',()=>{
+test.use({hasTouch:true});
+test('placement controls and grid stay inside the tools window',async({page})=>{
+    await page.setViewportSize({width:430,height:932});
+    const {errors}=await setup(page,{modular:true});
+    await officeMenu(page,'Building mode');
+    await page.getByRole('button',{name:'Shared office 4 workstations',exact:true}).click();
+    await page.getByLabel('Desks in office',{exact:true}).fill('1');
+    const grid=page.getByRole('group',{name:'Room block grid',exact:true});
+    await grid.scrollIntoViewIfNeeded();
+    const target=await grid.evaluate(node=>{
+        const p=node.createSVGPoint();p.x=23;p.y=16;
+        const q=p.matrixTransform(node.getScreenCTM());return {x:q.x,y:q.y};
+    });
+    await page.touchscreen.tap(target.x,target.y);
+    await expect(page.locator('.erhq-room-ghost')).toHaveAttribute('data-valid','true');
+    await expect(page.getByRole('button',{name:'Place room',exact:true})).toBeEnabled();
+    expect(await page.locator('.erhq-tools').evaluate(n=>n.scrollWidth<=n.clientWidth)).toBe(true);
+    await page.screenshot({path:'dist/room-block-touch.png'});
+    expect(errors).toEqual([]);
+});
 });
 test('modular exterior stays closed and has no dark drop-offs when fitting, panning or resizing',async({page})=>{
     const {errors}=await setup(page,{modular:true});

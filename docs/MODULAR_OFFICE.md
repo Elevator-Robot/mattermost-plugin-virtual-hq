@@ -1,4 +1,4 @@
-# Modular office · 1.1.0
+# Modular office and room blocks · 1.2.0
 
 ## What changes
 
@@ -24,15 +24,20 @@ different rooms simply to compact the building.
 
 ## Building mode
 
-Rooms are sized for their contents rather than filling every bay: private offices
-and empty rooms are 8×7 tiles, shared offices 10×10, meeting rooms and breakrooms
-10×8, and six-desk open workspaces 14×10. The stable 14×10 attachment envelope
-keeps existing bay IDs and assignments intact; unused margins are blocked, not
-extra walkable space. Rooms hug the warm oak hallway and its woven carpet runner.
-The camera frames the built room extents, not unused expansion columns. Unbuilt
-space is shown as solid wall material, with closed hallway edges and matching
-viewport overflow at wide/tall aspect ratios—never a dark pit or exposed floor
-strip. This is presentation-only; saved bay coordinates and assignments do not move.
+Rooms are whole, grid-snapped blocks. New and edited offices accept **1–24 desks**
+and derive a minimum footprint from their contents and walking clearance. The
+private/shared/open catalog entries are starting presets, not fixed desk counts.
+Meeting rooms, breakrooms and empty rooms have purpose-sized content layouts.
+Administrators can enlarge a footprint, rotate it in quarter turns, or fit it back
+to its contents. Furniture reflows upright at its original sprite scale: this is
+architectural footprint rotation, not rotation/stretching of individual sprites.
+
+Rooms must connect directly to a hallway side, fit its length and floor capacity,
+and not overlap other room interiors. They may share an outer wall. New automatic
+growth uses actual free room footprints rather than fixed-height bay placeholders.
+Existing saved rooms do not move on upgrade. **Pack rooms without gaps** explicitly
+compacts each side while preserving room/channel identities and workstation IDs.
+Unbuilt space stays solid, but is no longer outlined as an enormous empty room.
 
 Furniture collision follows the visible floor footprint, not transparent sprite
 padding or the entire placement rectangle. The server and browser share pixel
@@ -43,10 +48,17 @@ check swept foot clearance so thin footprints cannot be crossed between grid nod
 
 System administrators can select **Office menu → Building mode**:
 
-1. Choose a blueprint floor and a catalog room.
-2. Select a side connection. The preview checks occupancy and floor capacity.
-3. Select **Place room**. A server revision check independently validates it.
-4. Select an existing room to rename, replace or remove it when safe.
+1. Choose a blueprint floor, catalog room and (for offices) desk count.
+2. Drag the room onto an unoccupied grid square along the hallway. Green means it
+   fits; a striped red footprint explains why placement is blocked. Drop to save,
+   or click/tap a square and select **Place room**.
+3. Select an existing room to drag it as one block. Drag its outer corner to resize;
+   use **Rotate room**, width/length fields or **Fit to contents** for precise edits.
+4. With the grid focused, **R** rotates, arrows move a pending block, **Enter**
+   applies, and **Escape** cancels. Form fields never trigger editor shortcuts.
+5. Required meeting/break facilities can move and resize, but cannot be removed or
+   replaced. Reception/elevator remain fixed. Removing occupied offices is refused;
+   shrinking may remove only unassigned desks.
 
 The same interface extends hallways, adds/renames floors, assigns/swaps employee
 workstations, mirrors room furniture, and edits automatic expansion rules.
@@ -54,6 +66,12 @@ The reception/elevator and initial shared facilities cannot be removed.
 Buttons/inputs are keyboard accessible; building mode does not capture typing.
 Stale edits are rejected and the latest snapshot is loaded rather than overwriting
 another administrator's or automatic expansion's work.
+
+Footprints are bounded to 7–14 tiles across the hallway and 7–35 along it. A tall
+office may not fit when turned across the hallway; it stays a red, unsaved preview.
+Edits return affected characters safely to their assigned desks and stop stale
+movement paths. Room editing does not add individual-object editing; that is a
+separate future phase. See [room editing guide](ROOM_EDITING.md).
 
 **E** opens the nearby interaction wheel for people, rooms, desks, chairs and
 interactive objects. Press **E** repeatedly to cycle nearby targets; arrows and
@@ -88,6 +106,13 @@ An atomic Mattermost KV compare-and-set commits layout and ownership together.
 Storage failures leave the current live state unchanged; CAS conflicts reload
 the winning record and reject the stale edit. Periodic reconciliation retries
 failed provisioning.
+
+Schema 3 adds explicit grid footprints, content-sized desk counts (the saved desk
+IDs are authoritative), rotation and stable room/channel IDs. Schema-2 records
+load without repositioning rooms or rewriting the original record just to read it.
+The next explicit edit or provisioning change atomically persists schema 3.
+Do not run an older binary against edited schema-3 records; disable HQ while
+retaining KV if rollback is needed.
 
 On first use after upgrade:
 

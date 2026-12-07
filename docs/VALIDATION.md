@@ -4,7 +4,34 @@ This file distinguishes automated/simulated coverage from live verification.
 Final deployment observations are recorded in `dist/deployment-*.json` and the
 completion report; credentials never belong in those files.
 
-## Current results · 1.1.0 · 2026-12-06
+## Current results · 1.2.0 · 2026-12-06 · local only
+
+- `npm test` covers type checking, 20 TypeScript tests, 5 static-preview tests
+  and 24 Chromium scenarios, including desktop pointer movement/corner resizing
+  and touch grid placement. Python artwork/deployment tests (15), race-enabled
+  Go tests and `go vet` pass.
+- `PREVIEW_ORIGIN=http://127.0.0.1:18764 node tests/room-block-preview-smoke.mjs`
+  passed against the real local Go authority: native catalog drag/drop retains the
+  selected desk count; rotation, resize and movement persist; overlap/stale edits
+  are rejected; packing retains ownership and survives an in-memory KV restart.
+- The existing real modular-preview smoke also passes growth to 50 employees,
+  offboarding, manual placement/restart persistence, walking, coffee, room chat
+  and colleague interactions. No production messages or layout changes are involved.
+- Go regressions cover content-sized desk layouts on both hallway sides, supported
+  footprint orientations, assigned non-prefix desk retention during shrink,
+  transactional failures, and schema-2 read/migration without moving old rooms.
+- Opened and reviewed `dist/room-block-editor.png`,
+  `dist/room-block-packed-office.png` and `dist/room-block-touch.png`. The desktop
+  editor keeps catalog and grid together; the packed floor no longer outlines
+  unbuilt space as giant empty rooms. This is local visual review, not live-server
+  verification.
+- A one-iteration `BenchmarkReconcile500` measured approximately 32 ms and 38 MB
+  on this workstation. This is synthetic building generation, not a client-load
+  benchmark.
+- Production remains at the separately installed 1.1.0. This source's schema-3
+  room-block changes have **not** been deployed.
+
+## Historical deployment · 1.1.0 · 2026-12-06
 
 - Fixed the menu-to-tools focus race by focusing the rendered panel in a layout
   effect rather than a delayed animation-frame callback. The touch regression

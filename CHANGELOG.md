@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.2.0 · unreleased
+
+- Edit whole rooms as grid-snapped blocks with pointer/touch movement, catalog
+  drag-and-drop, quarter-turn footprint rotation, corner resizing and keyboard controls.
+- Choose 1–24 desks per office; reflow contents at original sprite scale and
+  reject footprints without enough furniture or walking clearance.
+- Preview selected, valid, overlapping and required rooms distinctly; independently
+  validate geometry, ownership, floor limits and revisions on the server.
+- Grow new offices using real room footprints; explicitly pack existing floors
+  without bay gaps while retaining workstation IDs and room/channel identities.
+- Preserve schema-2 layouts until edited and persist new block edits as schema 3.
+- Keep unbuilt space solid without outlining it as fake, oversized empty rooms.
+
 ## 1.1.0
 
 - Generate modular multi-floor offices around aligned reception/elevator and

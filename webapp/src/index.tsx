@@ -227,6 +227,10 @@ function Office({teamID, teamName, teamSlug, exit}: {teamID: string; teamName: s
     useEffect(() => {game.current?.pause(fatal || document.hidden);}, [fatal,ready]);
     useEffect(() => {
         const keydown = (e: KeyboardEvent) => {
+            // The block editor owns its keyboard gestures. This native listener
+            // runs before React's delegated SVG handlers, so let those handle
+            // Escape without also dismissing the entire tools window.
+            if(e.key!=='Tab' && (e.target as Element).closest('.erhq-block-grid'))return;
             const officeMenu=(e.target as HTMLElement).closest('.erhq-office-menu');
             if(officeMenu?.querySelector('[role="menu"]'))return;
             const typing=(e.target as HTMLElement).closest('input,textarea,select,[contenteditable="true"]');

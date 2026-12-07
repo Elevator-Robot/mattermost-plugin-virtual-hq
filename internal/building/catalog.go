@@ -25,6 +25,9 @@ var Catalog = map[string]Definition{
 
 func init() {
 	for id, d := range Catalog {
+		if id != "hallway" && id != "reception" {
+			d.Rotations = []int{0, 90, 180, 270}
+		}
 		d.EmployeeCapacity = d.Capacity
 		switch id {
 		case "meeting":

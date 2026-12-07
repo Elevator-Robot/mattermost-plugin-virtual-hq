@@ -68,63 +68,60 @@ func compileBuilding(state building.State, legacy *Layout) Layout {
 				l.Objects = append(l.Objects, Object{ID: "void-" + f.ID + "-" + id, Kind: "void", Floor: f.ID, X: float64(x), Y: float64(y), W: float64(w), H: float64(h), Solid: true})
 			}
 		}
-		void("nw", 0, 0, 10, 7)
-		void("ne", 22, 0, l.Width-22, 7)
-		for bay := 0; bay < f.Bays; bay++ {
-			for _, side := range []string{"left", "right"} {
-				var tile *building.Tile
-				for _, t := range state.Tiles {
-					if t.Floor == f.ID && t.Bay == bay && t.Side == side {
-						copy := t
-						tile = &copy
-					}
-				}
-				x := 0
-				if side == "right" {
-					x = 18
-				}
-				if tile == nil {
-					void(fmt.Sprintf("%s-%d", side, bay), x, 7+bay*building.BayStep, building.RoomWidth, building.RoomHeight)
-				} else {
-					// Tiles retain stable bay anchors in storage; smaller rooms
-					// hug the corridor. Unbuilt margins are not walkable floor.
-					d := building.Catalog[tile.Type]
-					rx, ry := roomOrigin(*tile)
-					y := tile.Y
-					prefix := fmt.Sprintf("%s-%d-", side, bay)
-					void(prefix+"outer-left", x, y, rx-x, building.RoomHeight)
-					void(prefix+"outer-right", rx+d.Width, y, x+building.RoomWidth-rx-d.Width, building.RoomHeight)
-					void(prefix+"top", rx, y, d.Width, ry-y)
-					void(prefix+"bottom", rx, ry+d.Height, d.Width, y+building.RoomHeight-ry-d.Height)
-				}
+		end := 7 + f.Bays*building.BayStep
+		// Derive unbuilt space from actual block footprints, not fixed-size bay
+		// envelopes. Merge identical row spans to keep collision geometry small.
+		areas := []building.Rect{{X: 10, Y: 0, W: 12, H: 8}, {X: 14, Y: 7, W: 4, H: end - 7}}
+		for _, t := range state.Tiles {
+			if t.Floor == f.ID {
+				areas = append(areas, building.Bounds(t))
 			}
 		}
-		end := 7 + f.Bays*building.BayStep
-		void("south", 0, end, l.Width, l.Height-end)
-		void("east", 32, 0, l.Width-32, l.Height)
+		type span struct{ x, y, w, h int }
+		spans := []span{}
+		previous := map[string]int{}
+		for y := 0; y < l.Height; y++ {
+			current := map[string]int{}
+			for x := 0; x < l.Width; {
+				built := func(x int) bool {
+					for _, a := range areas {
+						if x >= a.X && x < a.X+a.W && y >= a.Y && y < a.Y+a.H {
+							return true
+						}
+					}
+					return false
+				}
+				if built(x) {
+					x++
+					continue
+				}
+				start := x
+				for x < l.Width && !built(x) {
+					x++
+				}
+				key := fmt.Sprintf("%d/%d", start, x-start)
+				if i, ok := previous[key]; ok {
+					spans[i].h++
+					current[key] = i
+				} else {
+					current[key] = len(spans)
+					spans = append(spans, span{start, y, x - start, 1})
+				}
+			}
+			previous = current
+		}
+		for i, s := range spans {
+			void(fmt.Sprintf("unbuilt-%d", i), s.x, s.y, s.w, s.h)
+		}
 	}
 	for _, t := range state.Tiles {
-		d := building.Catalog[t.Type]
+		d, _ := building.DefinitionFor(t)
 		x, y := roomOrigin(t)
 		door := "right"
 		if t.Side == "right" {
 			door = "left"
 		}
-		id := t.ID
-		if t.Floor == "hq" && t.Bay == 0 {
-			if t.Side == "left" {
-				id = "conference"
-			} else {
-				id = "break"
-			}
-		}
-		if t.Floor == "hq" && t.Bay == 1 {
-			if t.Side == "left" {
-				id = "engineering"
-			} else {
-				id = "project"
-			}
-		}
+		id := building.RoomID(t)
 		l.Rooms = append(l.Rooms, Room{id, t.Name, t.Floor, x, y, d.Width, d.Height, d.Style, door})
 		for i, desk := range d.Desks {
 			dx := desk.X
@@ -153,12 +150,8 @@ func compileBuilding(state building.State, legacy *Layout) Layout {
 }
 
 func roomOrigin(t building.Tile) (int, int) {
-	d := building.Catalog[t.Type]
-	x := t.X
-	if t.Side == "left" {
-		x += building.RoomWidth - d.Width
-	}
-	return x, t.Y + (building.RoomHeight-d.Height)/2
+	b := building.Bounds(t)
+	return b.X, b.Y
 }
 
 func (p *Plugin) readSavedBuilding(o *Office) (bool, error) {
@@ -168,7 +161,15 @@ func (p *Plugin) readSavedBuilding(o *Office) (bool, error) {
 	}
 	if len(raw) > 0 {
 		var r buildingRecord
-		if json.Unmarshal(raw, &r) != nil || r.State.Validate() != nil || r.State.Revision < 1 {
+		if json.Unmarshal(raw, &r) != nil {
+			return false, errors.New("unsupported or corrupt building schema")
+		}
+		// Schema 2's implicit bay geometry remains implicit and unchanged until
+		// an administrator edits/packs it. Only new/edited blocks use grid sizing.
+		if r.State.Schema == 2 {
+			r.State.Schema = building.Schema
+		}
+		if r.State.Validate() != nil || r.State.Revision < 1 {
 			return false, errors.New("unsupported or corrupt building schema")
 		}
 		layout := compileBuilding(r.State, r.Legacy)
@@ -250,6 +251,15 @@ func (p *Plugin) saveBuilding(o *Office, next building.State) error {
 }
 
 func (p *Plugin) applyBuilding(o *Office, next building.State, raw []byte, layout Layout) {
+	oldDesks := o.Layout.Desks
+	movedRooms := []Room{}
+	for _, old := range o.Layout.Rooms {
+		for _, room := range layout.Rooms {
+			if old.ID == room.ID && old.Floor == room.Floor && (old.X != room.X || old.Y != room.Y || old.W != room.W || old.H != room.H) {
+				movedRooms = append(movedRooms, old)
+			}
+		}
+	}
 	o.Building = &next
 	o.buildingRaw = raw
 	o.Assignments = next.Assignments
@@ -266,8 +276,19 @@ func (p *Plugin) applyBuilding(o *Office, next building.State, raw []byte, layou
 			continue
 		}
 		d := deskFor(o, next.Assignments[uid])
+		displaced := false
+		for _, r := range movedRooms {
+			if q.Floor == r.Floor && q.X >= float64(r.X) && q.X < float64(r.X+r.W) && q.Y >= float64(r.Y) && q.Y < float64(r.Y+r.H) {
+				displaced = true
+			}
+		}
+		for _, old := range oldDesks {
+			if old.ID == d.ID && old.Seat != d.Seat && q.Posture == "sitting" {
+				displaced = true
+			}
+		}
 		geometry, exists := blocks[q.Floor]
-		if q.DeskID != d.ID || !exists || !walkableWithBlocks(layout, geometry, q.X, q.Y) {
+		if displaced || q.DeskID != d.ID || !exists || !walkableWithBlocks(layout, geometry, q.X, q.Y) {
 			q.DeskID = d.ID
 			q.Floor = d.Floor
 			q.X = d.Seat.X
@@ -320,8 +341,9 @@ func (p *Plugin) provisionBuilding(o *Office, users []*model.User) error {
 	}
 	for i, t := range next.Tiles {
 		if !t.Manual {
+			b := building.Bounds(t)
 			for _, q := range o.Players {
-				if q.Viewing && q.Floor == t.Floor && q.X >= float64(t.X) && q.X < float64(t.X+building.RoomWidth) && q.Y >= float64(t.Y) && q.Y < float64(t.Y+building.RoomHeight) {
+				if q.Viewing && q.Floor == t.Floor && q.X >= float64(b.X) && q.X < float64(b.X+b.W) && q.Y >= float64(b.Y) && q.Y < float64(b.Y+b.H) {
 					pinned[t.ID] = true
 					next.Tiles[i].Manual = true
 				}
@@ -428,6 +450,8 @@ func (p *Plugin) adminBuilding(w http.ResponseWriter, r *http.Request, uid strin
 		DeskID   int              `json:"desk_id"`
 		Config   *building.Config `json:"config"`
 		Mirrored bool             `json:"mirrored"`
+		Y        int              `json:"y"`
+		building.RoomSpec
 	}
 	if decode(w, r, &cmd) != nil {
 		fail(w, 400, "invalid building command")
@@ -440,6 +464,27 @@ func (p *Plugin) adminBuilding(w http.ResponseWriter, r *http.Request, uid strin
 	next := building.Clone(*o.Building)
 	var err error
 	switch cmd.Kind {
+	case "place":
+		var id string
+		id, err = next.Place(cmd.Floor, cmd.Side, cmd.Type, cmd.Y, cmd.RoomSpec)
+		if err == nil {
+			for i := range next.Tiles {
+				if next.Tiles[i].ID == id {
+					next.Tiles[i].Mirrored = cmd.Mirrored
+				}
+			}
+		}
+	case "transform":
+		err = next.Transform(cmd.ID, cmd.Side, cmd.Y, cmd.RoomSpec)
+		if err == nil {
+			for i := range next.Tiles {
+				if next.Tiles[i].ID == cmd.ID {
+					next.Tiles[i].Mirrored = cmd.Mirrored
+				}
+			}
+		}
+	case "compact":
+		err = next.Compact(cmd.Floor)
 	case "attach":
 		var id string
 		id, err = next.Attach(cmd.Floor, cmd.Bay, cmd.Side, cmd.Type, true)
@@ -462,8 +507,9 @@ func (p *Plugin) adminBuilding(w http.ResponseWriter, r *http.Request, uid strin
 			err = errors.New("room missing")
 			break
 		}
+		b := building.Bounds(*old)
 		for _, q := range o.Players {
-			if q.Floor == old.Floor && q.X >= float64(old.X) && q.X < float64(old.X+building.RoomWidth) && q.Y >= float64(old.Y) && q.Y < float64(old.Y+building.RoomHeight) {
+			if q.Floor == old.Floor && q.X >= float64(b.X) && q.X < float64(b.X+b.W) && q.Y >= float64(b.Y) && q.Y < float64(b.Y+b.H) {
 				err = errors.New("a character is inside this room")
 			}
 		}
@@ -472,11 +518,16 @@ func (p *Plugin) adminBuilding(w http.ResponseWriter, r *http.Request, uid strin
 		}
 		if err == nil {
 			var id string
-			id, err = next.Attach(old.Floor, old.Bay, old.Side, cmd.Type, true)
+			if old.Grid {
+				id, err = next.Place(old.Floor, old.Side, cmd.Type, old.Y, cmd.RoomSpec)
+			} else {
+				id, err = next.Attach(old.Floor, old.Bay, old.Side, cmd.Type, true)
+			}
 			if err == nil {
 				for i := range next.Tiles {
 					if next.Tiles[i].ID == id {
 						next.Tiles[i].Mirrored = cmd.Mirrored
+						next.Tiles[i].RoomID = building.RoomID(*old)
 					}
 				}
 			}
@@ -484,8 +535,9 @@ func (p *Plugin) adminBuilding(w http.ResponseWriter, r *http.Request, uid strin
 	case "remove":
 		for _, t := range next.Tiles {
 			if t.ID == cmd.ID {
+				b := building.Bounds(t)
 				for _, q := range o.Players {
-					if q.Viewing && q.Floor == t.Floor && q.X >= float64(t.X) && q.X < float64(t.X+building.RoomWidth) && q.Y >= float64(t.Y) && q.Y < float64(t.Y+building.RoomHeight) {
+					if q.Viewing && q.Floor == t.Floor && q.X >= float64(b.X) && q.X < float64(b.X+b.W) && q.Y >= float64(b.Y) && q.Y < float64(b.Y+b.H) {
 						err = errors.New("a character is inside this room")
 					}
 				}

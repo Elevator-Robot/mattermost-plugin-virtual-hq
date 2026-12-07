@@ -15,8 +15,10 @@ test('modular camera bounds trim unused side envelopes and follow each built flo
         const tiles=wallTiles(layout,floor.id,bounds);
         assert.ok(tiles.every(t=>t.x>=bounds.x && t.x<bounds.x+bounds.width && t.y>=bounds.y && t.y<bounds.y+bounds.height));
         for(let y=0;y<bounds.height;y++) {
-            assert.ok(tiles.some(t=>t.x===bounds.x && t.y===y));
-            assert.ok(tiles.some(t=>t.x===bounds.x+bounds.width-1 && t.y===y));
+            assert.equal(tiles.some(t=>t.x===bounds.x && t.y===y),
+                rooms.some(r=>r.x===bounds.x && y>=r.y && y<r.y+r.h));
+            assert.equal(tiles.some(t=>t.x===bounds.x+bounds.width-1 && t.y===y),
+                rooms.some(r=>r.x+r.w===bounds.x+bounds.width && y>=r.y && y<r.y+r.h));
         }
         for(let y=7;y<bounds.height;y++)for(const x of [13,18]) {
             if(!rooms.some(r=>x>=r.x && x<r.x+r.w && y>=r.y && y<r.y+r.h)) {

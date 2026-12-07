@@ -12,7 +12,7 @@ export type OfficeObject = {
 export type Desk = {id: number; floor: string; x: number; y: number; seat: Point};
 export type Room = {id: string; name: string; floor: string; x: number; y: number; w: number; h: number; style: string; door: string};
 export type BuildingConfig = {floor_capacity:number;hallway_bays:number;office_type:string};
-export type BuildingTile = {id:string;type:string;floor:string;bay:number;side:string;name:string;manual:boolean;protected:boolean;x:number;y:number;desk_ids:number[];rotation:number;mirrored:boolean};
+export type BuildingTile = {id:string;type:string;floor:string;bay:number;side:string;name:string;manual:boolean;protected:boolean;x:number;y:number;desk_ids:number[];rotation:number;mirrored:boolean;grid?:boolean;width?:number;height?:number;room_id?:string};
 export type BuildingState = {
     schema:number;revision:number;config:BuildingConfig;
     floors:{id:string;name:string;bays:number;manual:boolean}[];

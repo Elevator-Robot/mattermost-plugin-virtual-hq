@@ -62,6 +62,7 @@ try {
     await page.getByRole('button',{name:'Office menu',exact:true}).click();
     await page.getByRole('menuitem',{name:'Building mode',exact:true}).click();
     await page.getByRole('button',{name:'Empty room Shared space'}).click();
+    await page.getByText('Connection shortcuts · keyboard placement',{exact:true}).click();
     const empty=page.getByRole('button',{name:/^(left|right) connection \d+: empty$/});
     if(!await empty.count()) {
         await page.getByRole('button',{name:'Extend hallway',exact:true}).click();

@@ -55,6 +55,8 @@ See [operations](docs/OPERATIONS.md), [architecture](docs/ARCHITECTURE.md),
   generated-room cleanup, and preserved manual rooms and workstation ownership.
 - Administrator blueprint building mode, placement previews, naming, room
   replacement, hallway/floor expansion and workstation assignment.
+- Whole-room grid selection, drag-and-drop, rotation and resizing; explicit office
+  desk counts and content-sized footprints. See [room editing](docs/ROOM_EDITING.md).
 - Persistent, automatic, unique desks for active non-bot, non-guest team members.
 - Six skin tones, four hairstyles, six hair colors, three clothing styles,
   eight clothing colors, glasses, headphones, and caps.

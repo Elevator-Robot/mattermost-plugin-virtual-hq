@@ -51,7 +51,7 @@
         "name": "Meeting room",
         "floor": "hq",
         "x": 4,
-        "y": 8,
+        "y": 7,
         "w": 10,
         "h": 8,
         "style": "carpet",
@@ -62,7 +62,7 @@
         "name": "Breakroom",
         "floor": "hq",
         "x": 18,
-        "y": 8,
+        "y": 7,
         "w": 10,
         "h": 8,
         "style": "oak",
@@ -73,7 +73,7 @@
         "name": "Shared office",
         "floor": "hq",
         "x": 4,
-        "y": 16,
+        "y": 14,
         "w": 10,
         "h": 10,
         "style": "oak",
@@ -84,7 +84,7 @@
         "name": "Meeting room",
         "floor": "floor-2",
         "x": 4,
-        "y": 8,
+        "y": 7,
         "w": 10,
         "h": 8,
         "style": "carpet",
@@ -95,7 +95,7 @@
         "name": "Breakroom",
         "floor": "floor-2",
         "x": 18,
-        "y": 8,
+        "y": 7,
         "w": 10,
         "h": 8,
         "style": "oak",
@@ -152,7 +152,7 @@
         "room": "reception"
       },
       {
-        "id": "void-hq-nw",
+        "id": "void-hq-unbuilt-0",
         "kind": "void",
         "label": "",
         "floor": "hq",
@@ -163,7 +163,7 @@
         "solid": true
       },
       {
-        "id": "void-hq-ne",
+        "id": "void-hq-unbuilt-1",
         "kind": "void",
         "label": "",
         "floor": "hq",
@@ -174,95 +174,51 @@
         "solid": true
       },
       {
-        "id": "void-hq-left-0-outer-left",
+        "id": "void-hq-unbuilt-2",
         "kind": "void",
         "label": "",
         "floor": "hq",
         "x": 0,
         "y": 7,
         "w": 4,
-        "h": 10,
+        "h": 17,
         "solid": true
       },
       {
-        "id": "void-hq-left-0-top",
-        "kind": "void",
-        "label": "",
-        "floor": "hq",
-        "x": 4,
-        "y": 7,
-        "w": 10,
-        "h": 1,
-        "solid": true
-      },
-      {
-        "id": "void-hq-left-0-bottom",
-        "kind": "void",
-        "label": "",
-        "floor": "hq",
-        "x": 4,
-        "y": 16,
-        "w": 10,
-        "h": 1,
-        "solid": true
-      },
-      {
-        "id": "void-hq-right-0-outer-right",
+        "id": "void-hq-unbuilt-3",
         "kind": "void",
         "label": "",
         "floor": "hq",
         "x": 28,
         "y": 7,
         "w": 4,
-        "h": 10,
+        "h": 8,
         "solid": true
       },
       {
-        "id": "void-hq-right-0-top",
+        "id": "void-hq-unbuilt-4",
         "kind": "void",
         "label": "",
         "floor": "hq",
         "x": 18,
-        "y": 7,
-        "w": 10,
-        "h": 1,
-        "solid": true
-      },
-      {
-        "id": "void-hq-right-0-bottom",
-        "kind": "void",
-        "label": "",
-        "floor": "hq",
-        "x": 18,
-        "y": 16,
-        "w": 10,
-        "h": 1,
-        "solid": true
-      },
-      {
-        "id": "void-hq-left-1-outer-left",
-        "kind": "void",
-        "label": "",
-        "floor": "hq",
-        "x": 0,
-        "y": 16,
-        "w": 4,
-        "h": 10,
-        "solid": true
-      },
-      {
-        "id": "void-hq-right-1",
-        "kind": "void",
-        "label": "",
-        "floor": "hq",
-        "x": 18,
-        "y": 16,
+        "y": 15,
         "w": 14,
         "h": 10,
         "solid": true
       },
       {
-        "id": "void-hq-south",
+        "id": "void-hq-unbuilt-5",
+        "kind": "void",
+        "label": "",
+        "floor": "hq",
+        "x": 0,
+        "y": 24,
+        "w": 14,
+        "h": 1,
+        "solid": true
+      },
+      {
+        "id": "void-hq-unbuilt-6",
         "kind": "void",
         "label": "",
         "floor": "hq",
@@ -321,7 +277,7 @@
         "room": "reception-floor-2"
       },
       {
-        "id": "void-floor-2-nw",
+        "id": "void-floor-2-unbuilt-0",
         "kind": "void",
         "label": "",
         "floor": "floor-2",
@@ -332,7 +288,7 @@
         "solid": true
       },
       {
-        "id": "void-floor-2-ne",
+        "id": "void-floor-2-unbuilt-1",
         "kind": "void",
         "label": "",
         "floor": "floor-2",
@@ -343,73 +299,51 @@
         "solid": true
       },
       {
-        "id": "void-floor-2-left-0-outer-left",
+        "id": "void-floor-2-unbuilt-2",
         "kind": "void",
         "label": "",
         "floor": "floor-2",
         "x": 0,
         "y": 7,
         "w": 4,
-        "h": 10,
+        "h": 8,
         "solid": true
       },
       {
-        "id": "void-floor-2-left-0-top",
-        "kind": "void",
-        "label": "",
-        "floor": "floor-2",
-        "x": 4,
-        "y": 7,
-        "w": 10,
-        "h": 1,
-        "solid": true
-      },
-      {
-        "id": "void-floor-2-left-0-bottom",
-        "kind": "void",
-        "label": "",
-        "floor": "floor-2",
-        "x": 4,
-        "y": 16,
-        "w": 10,
-        "h": 1,
-        "solid": true
-      },
-      {
-        "id": "void-floor-2-right-0-outer-right",
+        "id": "void-floor-2-unbuilt-3",
         "kind": "void",
         "label": "",
         "floor": "floor-2",
         "x": 28,
         "y": 7,
         "w": 4,
-        "h": 10,
+        "h": 8,
         "solid": true
       },
       {
-        "id": "void-floor-2-right-0-top",
+        "id": "void-floor-2-unbuilt-4",
         "kind": "void",
         "label": "",
         "floor": "floor-2",
-        "x": 18,
-        "y": 7,
-        "w": 10,
+        "x": 0,
+        "y": 15,
+        "w": 14,
         "h": 1,
         "solid": true
       },
       {
-        "id": "void-floor-2-right-0-bottom",
+        "id": "void-floor-2-unbuilt-5",
         "kind": "void",
         "label": "",
         "floor": "floor-2",
         "x": 18,
-        "y": 16,
-        "w": 10,
+        "y": 15,
+        "w": 14,
         "h": 1,
         "solid": true
       },
       {
-        "id": "void-floor-2-south",
+        "id": "void-floor-2-unbuilt-6",
         "kind": "void",
         "label": "",
         "floor": "floor-2",
@@ -425,7 +359,7 @@
         "label": "Meeting table",
         "floor": "hq",
         "x": 7,
-        "y": 10,
+        "y": 9,
         "w": 4,
         "h": 2,
         "solid": true,
@@ -436,8 +370,8 @@
         "kind": "whiteboard",
         "label": "Ideas",
         "floor": "hq",
-        "x": 6,
-        "y": 9,
+        "x": 7,
+        "y": 8,
         "w": 4,
         "h": 1,
         "solid": true,
@@ -449,14 +383,14 @@
         "label": "Meeting chair",
         "floor": "hq",
         "x": 7,
-        "y": 13,
+        "y": 12,
         "w": 1,
         "h": 1,
         "solid": false,
         "room": "conference",
         "seat": {
           "x": 7.5,
-          "y": 13.5
+          "y": 12.5
         }
       },
       {
@@ -464,15 +398,15 @@
         "kind": "chair",
         "label": "Meeting chair",
         "floor": "hq",
-        "x": 9,
-        "y": 13,
+        "x": 8.5,
+        "y": 12,
         "w": 1,
         "h": 1,
         "solid": false,
         "room": "conference",
         "seat": {
-          "x": 9.5,
-          "y": 13.5
+          "x": 9,
+          "y": 12.5
         }
       },
       {
@@ -480,15 +414,15 @@
         "kind": "chair",
         "label": "Meeting chair",
         "floor": "hq",
-        "x": 11,
-        "y": 13,
+        "x": 12,
+        "y": 12,
         "w": 1,
         "h": 1,
         "solid": false,
         "room": "conference",
         "seat": {
-          "x": 11.5,
-          "y": 13.5
+          "x": 12.5,
+          "y": 12.5
         }
       },
       {
@@ -497,7 +431,7 @@
         "label": "Coffee",
         "floor": "hq",
         "x": 19,
-        "y": 9,
+        "y": 8,
         "w": 2,
         "h": 2,
         "solid": true,
@@ -508,7 +442,7 @@
         "kind": "sofa",
         "label": "Lounge seating",
         "floor": "hq",
-        "x": 21,
+        "x": 22,
         "y": 12,
         "w": 5,
         "h": 1.5,
@@ -516,7 +450,7 @@
         "block_h": 0.65,
         "room": "break",
         "seat": {
-          "x": 23.5,
+          "x": 24.5,
           "y": 13.5
         }
       },
@@ -526,7 +460,7 @@
         "label": "Meeting table",
         "floor": "floor-2",
         "x": 7,
-        "y": 10,
+        "y": 9,
         "w": 4,
         "h": 2,
         "solid": true,
@@ -537,8 +471,8 @@
         "kind": "whiteboard",
         "label": "Ideas",
         "floor": "floor-2",
-        "x": 6,
-        "y": 9,
+        "x": 7,
+        "y": 8,
         "w": 4,
         "h": 1,
         "solid": true,
@@ -550,14 +484,14 @@
         "label": "Meeting chair",
         "floor": "floor-2",
         "x": 7,
-        "y": 13,
+        "y": 12,
         "w": 1,
         "h": 1,
         "solid": false,
         "room": "module-4",
         "seat": {
           "x": 7.5,
-          "y": 13.5
+          "y": 12.5
         }
       },
       {
@@ -565,15 +499,15 @@
         "kind": "chair",
         "label": "Meeting chair",
         "floor": "floor-2",
-        "x": 9,
-        "y": 13,
+        "x": 8.5,
+        "y": 12,
         "w": 1,
         "h": 1,
         "solid": false,
         "room": "module-4",
         "seat": {
-          "x": 9.5,
-          "y": 13.5
+          "x": 9,
+          "y": 12.5
         }
       },
       {
@@ -581,15 +515,15 @@
         "kind": "chair",
         "label": "Meeting chair",
         "floor": "floor-2",
-        "x": 11,
-        "y": 13,
+        "x": 12,
+        "y": 12,
         "w": 1,
         "h": 1,
         "solid": false,
         "room": "module-4",
         "seat": {
-          "x": 11.5,
-          "y": 13.5
+          "x": 12.5,
+          "y": 12.5
         }
       },
       {
@@ -598,7 +532,7 @@
         "label": "Coffee",
         "floor": "floor-2",
         "x": 19,
-        "y": 9,
+        "y": 8,
         "w": 2,
         "h": 2,
         "solid": true,
@@ -609,7 +543,7 @@
         "kind": "sofa",
         "label": "Lounge seating",
         "floor": "floor-2",
-        "x": 21,
+        "x": 22,
         "y": 12,
         "w": 5,
         "h": 1.5,
@@ -617,7 +551,7 @@
         "block_h": 0.65,
         "room": "module-5",
         "seat": {
-          "x": 23.5,
+          "x": 24.5,
           "y": 13.5
         }
       }
@@ -627,45 +561,45 @@
         "id": 1,
         "floor": "hq",
         "x": 5,
-        "y": 17,
+        "y": 15,
         "seat": {
           "x": 6.5,
-          "y": 19.5
+          "y": 17.5
         }
       },
       {
         "id": 2,
         "floor": "hq",
-        "x": 10,
-        "y": 17,
+        "x": 9,
+        "y": 15,
         "seat": {
-          "x": 11.5,
-          "y": 19.5
+          "x": 10.5,
+          "y": 17.5
         }
       },
       {
         "id": 3,
         "floor": "hq",
         "x": 5,
-        "y": 22,
+        "y": 19,
         "seat": {
           "x": 6.5,
-          "y": 24.5
+          "y": 21.5
         }
       },
       {
         "id": 4,
         "floor": "hq",
-        "x": 10,
-        "y": 22,
+        "x": 9,
+        "y": 19,
         "seat": {
-          "x": 11.5,
-          "y": 24.5
+          "x": 10.5,
+          "y": 21.5
         }
       }
     ],
     "building": {
-      "schema": 2,
+      "schema": 3,
       "revision": 1,
       "config": {
         "floor_capacity": 32,
@@ -697,10 +631,14 @@
           "manual": true,
           "desk_ids": [],
           "protected": true,
-          "x": 0,
+          "x": 4,
           "y": 7,
           "rotation": 0,
-          "mirrored": false
+          "mirrored": false,
+          "grid": true,
+          "width": 10,
+          "height": 8,
+          "room_id": "conference"
         },
         {
           "id": "module-2",
@@ -715,13 +653,17 @@
           "x": 18,
           "y": 7,
           "rotation": 0,
-          "mirrored": false
+          "mirrored": false,
+          "grid": true,
+          "width": 10,
+          "height": 8,
+          "room_id": "break"
         },
         {
           "id": "module-3",
           "type": "shared",
           "floor": "hq",
-          "bay": 1,
+          "bay": 0,
           "side": "left",
           "name": "Shared office",
           "manual": false,
@@ -732,10 +674,14 @@
             4
           ],
           "protected": false,
-          "x": 0,
-          "y": 16,
+          "x": 4,
+          "y": 14,
           "rotation": 0,
-          "mirrored": false
+          "mirrored": false,
+          "grid": true,
+          "width": 10,
+          "height": 10,
+          "room_id": "engineering"
         },
         {
           "id": "module-4",
@@ -747,10 +693,14 @@
           "manual": true,
           "desk_ids": [],
           "protected": true,
-          "x": 0,
+          "x": 4,
           "y": 7,
           "rotation": 0,
-          "mirrored": false
+          "mirrored": false,
+          "grid": true,
+          "width": 10,
+          "height": 8,
+          "room_id": "module-4"
         },
         {
           "id": "module-5",
@@ -765,7 +715,11 @@
           "x": 18,
           "y": 7,
           "rotation": 0,
-          "mirrored": false
+          "mirrored": false,
+          "grid": true,
+          "width": 10,
+          "height": 8,
+          "room_id": "module-5"
         }
       ],
       "assignments": {
@@ -819,6 +773,7 @@
           "connections": {
             "bottom": "hq-hall-1",
             "left": "module-1",
+            "left-module-3": "module-3",
             "right": "module-2",
             "top": "hq-reception"
           }
@@ -832,7 +787,6 @@
           "width": 6,
           "height": 10,
           "connections": {
-            "left": "module-3",
             "top": "hq-hall-0"
           }
         },
@@ -875,7 +829,10 @@
       "capacity": 0,
       "employee_capacity": 6,
       "rotations": [
-        0
+        0,
+        90,
+        180,
+        270
       ],
       "mirror": true,
       "desks": null,
@@ -962,7 +919,10 @@
       "capacity": 0,
       "employee_capacity": 0,
       "rotations": [
-        0
+        0,
+        90,
+        180,
+        270
       ],
       "mirror": true,
       "desks": null,
@@ -1104,7 +1064,10 @@
       "capacity": 1,
       "employee_capacity": 1,
       "rotations": [
-        0
+        0,
+        90,
+        180,
+        270
       ],
       "mirror": true,
       "desks": [
@@ -1177,7 +1140,10 @@
       "capacity": 0,
       "employee_capacity": 8,
       "rotations": [
-        0
+        0,
+        90,
+        180,
+        270
       ],
       "mirror": true,
       "desks": null,
@@ -1294,7 +1260,10 @@
       "capacity": 6,
       "employee_capacity": 6,
       "rotations": [
-        0
+        0,
+        90,
+        180,
+        270
       ],
       "mirror": true,
       "desks": [
@@ -1492,7 +1461,10 @@
       "capacity": 4,
       "employee_capacity": 4,
       "rotations": [
-        0
+        0,
+        90,
+        180,
+        270
       ],
       "mirror": true,
       "desks": [
@@ -1579,13 +1551,13 @@
       "00000000000111111111100000000000",
       "00000000000011111111100000000000",
       "00000000000000011100000000000000",
-      "00000000000000111100000000000000",
       "00000111111110111101111111100000",
       "00000110000110111100011111100000",
       "00000110000111111111111111100000",
-      "00000111111111111111100000100000",
       "00000111111111111111111111100000",
+      "00000111111111111111110000000000",
       "00000111111110111101111111100000",
+      "00000000000000111100000000000000",
       "00000000000000111100000000000000",
       "00000000000000000000000000000000",
       "00000000000000000000000000000000",
@@ -1607,23 +1579,23 @@
       "00000000000111111111100000000000",
       "00000000000011111111100000000000",
       "00000000000000011100000000000000",
-      "00000000000000111100000000000000",
       "00000111111110111101111111100000",
       "00000110000110111100011111100000",
       "00000110000111111111111111100000",
-      "00000111111111111111100000100000",
       "00000111111111111111111111100000",
+      "00000111111111111111110000000000",
       "00000111111110111101111111100000",
       "00000000000000111100000000000000",
+      "00000000100010111100000000000000",
+      "00000000100010111100000000000000",
+      "00000111111110111100000000000000",
+      "00000111111111111100000000000000",
+      "00000000100011111100000000000000",
+      "00000000100011111100000000000000",
+      "00000111111110111100000000000000",
+      "00000111111110111100000000000000",
       "00000000000000111100000000000000",
-      "00000000110000111100000000000000",
-      "00000000110000111100000000000000",
-      "00000111111110111100000000000000",
-      "00000111111111111100000000000000",
-      "00000111111111111100000000000000",
-      "00000000110001111100000000000000",
-      "00000000110000111100000000000000",
-      "00000111111110111100000000000000",
+      "00000000000000111100000000000000",
       "00000000000000000000000000000000"
     ]
   }

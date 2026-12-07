@@ -55,10 +55,13 @@ export function gridWall(o: OfficeObject): boolean {
 }
 export function wallTiles(l: Layout, floor: string,bounds?:FloorBounds): {x: number; y: number; mask: number}[] {
     const cells = new Map<string, {x: number; y: number}>();
-    for (const r of [...walls(l,floor,bounds), ...l.objects.filter(o => o.floor===floor && gridWall(o))]) {
+    const modular=l.building?.floors.find(f=>f.id===floor);
+    // Solid unbuilt space is not an empty room. Do not draw a rectangular
+    // building-wide frame around it; outline the actual room blocks instead.
+    const architecture=walls(l,floor,bounds);
+    for (const r of [...(modular?architecture.slice(4):architecture), ...l.objects.filter(o => o.floor===floor && gridWall(o))]) {
         for (let y=r.y; y<r.y+r.h; y++) for (let x=r.x; x<r.x+r.w; x++) cells.set(`${x},${y}`,{x,y});
     }
-    const modular=bounds && l.building?.floors.find(f=>f.id===floor);
     if(modular) {
         const step=(l.building!.foundation.find(f=>f.type==='hallway')?.height || 10)-1;
         // Unused hallway connections still have a wall, never an open edge
@@ -67,6 +70,10 @@ export function wallTiles(l: Layout, floor: string,bounds?:FloorBounds): {x: num
             if(!l.rooms.some(r=>r.floor===floor && x>=r.x && x<r.x+r.w && y>=r.y && y<r.y+r.h)) {
                 cells.set(`${x},${y}`,{x,y});
             }
+        }
+        for(let x=13;x<=18;x++){
+            const y=7+modular.bays*step;
+            cells.set(`${x},${y}`,{x,y});
         }
     }
     const has = (x: number,y: number) => cells.has(`${x},${y}`);

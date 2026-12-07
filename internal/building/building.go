@@ -10,7 +10,8 @@ import (
 	"sort"
 )
 
-const Schema = 2
+const Schema = 3
+
 // Maximum bay envelope, not the footprint of every room. Catalog rooms fit
 // inside this stable attachment grid and the compiler aligns them to the hall.
 const RoomWidth = 14
@@ -98,6 +99,10 @@ type Tile struct {
 	Y         int    `json:"y"`
 	Rotation  int    `json:"rotation"`
 	Mirrored  bool   `json:"mirrored"`
+	Grid      bool   `json:"grid,omitempty"`
+	Width     int    `json:"width,omitempty"`
+	Height    int    `json:"height,omitempty"`
+	RoomID    string `json:"room_id,omitempty"`
 }
 type Workstation struct {
 	ID    int    `json:"id"`
@@ -158,6 +163,7 @@ func (s *State) AddFloor(manual bool) string {
 			s.Tiles[i].Protected = true
 		}
 	}
+	_ = s.Compact(id)
 	s.RefreshFoundation()
 	return id
 }
@@ -195,6 +201,11 @@ func (s *State) Attach(floor string, bay int, side, kind string, manual bool) (s
 	t.Y = 7 + bay*BayStep
 	if side == "right" {
 		t.X = 18
+	}
+	for _, other := range s.Tiles {
+		if other.Floor == floor && Overlap(Bounds(t), Bounds(other)) {
+			return "", errors.New("room overlaps an occupied block")
+		}
 	}
 	for range d.Capacity {
 		t.DeskIDs = append(t.DeskIDs, s.NextDesk)
@@ -291,12 +302,10 @@ func (s *State) Reconcile(eligible []Occupant) error {
 			}
 			attached := false
 			for _, f := range s.Floors {
-				for bay := 0; bay < s.Config.HallwayBays && !attached; bay++ {
-					for _, side := range []string{"left", "right"} {
-						if _, err := s.Attach(f.ID, bay, side, s.Config.OfficeType, false); err == nil {
-							attached = true
-							break
-						}
+				for _, side := range []string{"left", "right"} {
+					if err := s.AttachAvailable(f.ID, side, s.Config.OfficeType); err == nil {
+						attached = true
+						break
 					}
 				}
 				if attached {
@@ -331,7 +340,7 @@ func (s *State) Reconcile(eligible []Occupant) error {
 		manual := false
 		for _, t := range s.Tiles {
 			if t.Floor == f.ID {
-				bays = max(bays, t.Bay+1)
+				bays = max(bays, RequiredBays(t))
 				hasOffice = hasOffice || len(t.DeskIDs) > 0
 				manual = manual || (t.Manual && !t.Protected)
 			}
@@ -376,7 +385,11 @@ func (s *State) RefreshFoundation() {
 			}
 			for _, t := range s.Tiles {
 				if t.Floor == f.ID && t.Bay == bay {
-					links[t.Side] = t.ID
+					key := t.Side
+					if _, exists := links[key]; exists {
+						key += "-" + t.ID
+					}
+					links[key] = t.ID
 				}
 			}
 			out = append(out, Foundation{hall(bay), "hallway", f.ID, 13, 7 + bay*BayStep, 6, RoomHeight, links})
@@ -413,10 +426,10 @@ func (s State) Validate() error {
 		maxFloor = max(maxFloor, n)
 	}
 	for _, f := range s.Floors {
-		for _, side := range []string{"left", "right"} {
+		for _, kind := range []string{"meeting", "break"} {
 			found := false
 			for _, t := range s.Tiles {
-				if t.Floor == f.ID && t.Bay == 0 && t.Side == side && t.Protected {
+				if t.Floor == f.ID && t.Type == kind && t.Protected {
 					found = true
 				}
 			}
@@ -437,14 +450,24 @@ func (s State) Validate() error {
 			return errors.New("invalid module identifier")
 		}
 		maxTile = max(maxTile, sequence)
-		d, ok := Catalog[t.Type]
+		d, shapeErr := DefinitionFor(t)
+		_, ok := Catalog[t.Type]
 		key := fmt.Sprintf("%s/%d/%s", t.Floor, t.Bay, t.Side)
 		x := 0
 		if t.Side == "right" {
 			x = 18
 		}
-		if !ok || t.Type == "hallway" || t.Type == "reception" || !floors[t.Floor] || ids[t.ID] || slots[key] || t.Bay < 0 || t.Bay >= bays[t.Floor] || (t.Side != "left" && t.Side != "right") || t.X != x || t.Y != 7+t.Bay*BayStep || len(t.DeskIDs) != d.Capacity || len(t.Name) > 60 || t.Rotation != 0 || (t.Mirrored && !d.Mirror) {
+		legacyInvalid := !t.Grid && (slots[key] || t.X != x || t.Y != 7+t.Bay*BayStep || t.Rotation != 0 || t.Width != 0 || t.Height != 0)
+		if !ok || shapeErr != nil || t.Type == "hallway" || t.Type == "reception" || !floors[t.Floor] || ids[t.ID] || legacyInvalid || t.Bay < 0 || t.Bay >= bays[t.Floor] || (t.Side != "left" && t.Side != "right") || len(t.DeskIDs) != d.Capacity || len(t.Name) > 60 || (t.Mirrored && !d.Mirror) {
 			return errors.New("invalid tile")
+		}
+		if t.Grid {
+			if t.Bay != (t.Y-7)/BayStep {
+				return errors.New("invalid block anchor")
+			}
+			if err := s.CheckBlock(t); err != nil {
+				return err
+			}
 		}
 		ids[t.ID] = true
 		slots[key] = true
