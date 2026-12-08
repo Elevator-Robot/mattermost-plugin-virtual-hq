@@ -1,7 +1,11 @@
-import {csrfHeaders} from './world';
 import type {Action, Snapshot, StateEvent, SocialEvent} from './types';
 export const ID = 'com.elevatorrobot.virtual-hq';
-export const VERSION = '1.0.6';
+import {VERSION} from './version';
+export {VERSION} from './version';
+export function csrfHeaders(): Record<string, string> {
+    const value = typeof document === 'undefined' ? '' : document.cookie.split('; ').find((s) => s.startsWith('MMCSRF='))?.slice(7) || '';
+    return {'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest', ...(value ? {'X-CSRF-Token': decodeURIComponent(value)} : {})};
+}
 export const bus = new EventTarget();
 export const base = () => `${window.basename || ''}/plugins/${ID}`;
 // /public is reserved by Mattermost and bypasses plugin ServeHTTP entirely.

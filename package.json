@@ -1,6 +1,6 @@
 {
   "name": "elevator-robot-virtual-hq",
-  "version": "1.0.6",
+  "version": "1.3.0",
   "private": true,
   "license": "MIT",
   "repository": {
@@ -18,7 +18,9 @@
     "test": "npm run typecheck && npm run test:unit && npm run test:preview && npm run test:browser",
     "test:preview": "node --test tests/preview.test.mjs",
     "package": "node scripts/package.mjs",
-    "preview": "node scripts/preview.mjs"
+    "prepreview": "npm run build",
+    "preview": "HQ_LOCAL_PREVIEW=1 go test ./server -run '^TestLocalModularPreview$' -count=1 -timeout=0 -v",
+    "preview:legacy": "node scripts/preview.mjs"
   },
   "dependencies": {
     "phaser": "^3.90.0"

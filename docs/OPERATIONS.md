@@ -93,6 +93,11 @@ Mattermost merely to refresh this plugin.
 
 ## Configuration
 
+For v1.1.0 modular offices, use **Building mode** for room placement, workstation
+assignment and expansion rules. Read [the migration and persistence guide](MODULAR_OFFICE.md)
+before upgrading. The static JSON editing/48-member limits described below apply
+only to retained legacy-mode offices, not to modular building generation.
+
 System Console has a master **Enable Virtual HQ** switch. In the office,
 **Settings → Administration** manages configuration in plugin KV:
 
@@ -117,7 +122,8 @@ System Console has a master **Enable Virtual HQ** switch. In the office,
 ## Persistence and backups
 
 Use normal Mattermost database backups: plugin KV is stored there. Keys are
-`settings/v1`, `desks/<team_id>`, `layout/<team_id>`, and `avatar/<user_id>`.
+`settings/v1`, `desks/<team_id>`, `layout/<team_id>`, `avatar/<user_id>`, and
+the authoritative modular `building/<team_id>` record.
 Movement, speech, IP addresses, timing, and office-session history are not stored.
 In-memory positions reset to assigned desks after plugin/server restart.
 

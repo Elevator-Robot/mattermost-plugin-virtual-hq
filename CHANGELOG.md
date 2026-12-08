@@ -1,5 +1,56 @@
 # Changelog
 
+## 1.3.0 · unreleased
+
+- Add searchable, explicit room-to-channel linking from room chat, room info,
+  building mode and Office menu; unlink without changing channel messages.
+- Start production and preview rooms disconnected; never create automatic links.
+  Preserve existing explicitly saved associations and enforce membership/privacy.
+- Grow and shrink the hallway spine to the furthest room automatically, with
+  visual placement spots, room thumbnails and a preview of spine growth.
+- Remove manual hallway extension and the Workshop / 01 scene caption.
+- Use oak flooring everywhere, without red runners or decorative rugs, and show
+  room names as dark text without background boxes.
+- Fix all rear-facing open-jacket animation frames to show solid jacket backs.
+- Read schema-2/3 layouts without moving rooms; trim excess spine and persist
+  updated architecture as schema 4 on the next edit.
+
+## 1.2.0
+
+- Edit whole rooms as grid-snapped blocks with pointer/touch movement, catalog
+  drag-and-drop, quarter-turn footprint rotation, corner resizing and keyboard controls.
+- Choose 1–24 desks per office; reflow contents at original sprite scale and
+  reject footprints without enough furniture or walking clearance.
+- Preview selected, valid, overlapping and required rooms distinctly; independently
+  validate geometry, ownership, floor limits and revisions on the server.
+- Grow new offices using real room footprints; explicitly pack existing floors
+  without bay gaps while retaining workstation IDs and room/channel identities.
+- Preserve schema-2 layouts until edited and persist new block edits as schema 3.
+- Keep unbuilt space solid without outlining it as fake, oversized empty rooms.
+
+## 1.1.0
+
+- Generate modular multi-floor offices around aligned reception/elevator and
+  hallway foundations, using the existing renderer, movement and original art.
+- Add private/shared/open workspaces, meeting/break/empty rooms, and a catalog
+  contract for connections, walkability, collision and supported orientations.
+- Provision/release workstations from team membership; reconcile missed events,
+  grow capacity automatically, and prune only safe generated space.
+- Persist layout/ownership together with schema/revision and KV compare-and-set;
+  preserve manual rooms, desk IDs, character preferences and custom legacy wings.
+- Add administrator blueprint building mode with placement previews, room/floor
+  naming, assignment/swaps, mirroring, replacement and expansion controls.
+- Make E cycle all nearby clickable map targets, including colleagues, without
+  capturing chat typing; retain the action wheel's keyboard navigation.
+- Simplify the footer connection status and remove the default attendance tagline.
+- Remove the title/header and LIVE badge; retain Exit office in the controls bar.
+- Separate host-independent generation/occupants and injected-asset rendering
+  from Mattermost adapters; reserve typed non-human occupant identities.
+- Cover organizations up to 500 occupants, all room orientations, migration,
+  persistence/concurrency failures, collision parity and browser regressions.
+- Focus tools immediately after opening them from the office menu so Escape
+  reliably closes Help and returns keyboard control on touch layouts.
+
 ## 1.0.6
 
 - Reduce the starter office footprint by 68%, from 52×40 to 28×24 tiles.

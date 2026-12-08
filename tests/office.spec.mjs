@@ -1,7 +1,16 @@
 import {test,expect} from '@playwright/test';
-import {mkdirSync} from 'node:fs';
+import {mkdirSync,readFileSync} from 'node:fs';
 import {starterLayout} from '../scripts/starter-layout.mjs';
 const id='com.elevatorrobot.virtual-hq';
+async function officeMenu(page,label) {
+    await page.getByRole('button',{name:'Office menu',exact:true}).click();
+    await page.getByRole('menu',{name:'Office menu',exact:true}).getByRole('menuitem',{name:label,exact:true}).click();
+}
+async function composer(page) {
+    await page.locator('.erhq-canvas').focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByLabel('Disappears in 6s')).toBeFocused();
+}
 async function overview(page) {
     await page.getByRole('button',{name:'Fit office map'}).click();
     // Apply the camera before computing pixel hit targets.
@@ -27,16 +36,17 @@ async function clickSelf(page,data,touch=false) {
     const x=box.x+screen(p.x,box.width,l.width),y=box.y+screen(p.y,box.height,l.height)-20*zoom;
     if(touch) await page.touchscreen.tap(x,y); else await page.mouse.click(x,y);
 }
-function snapshot() {
-    const layout=starterLayout(4);
+function snapshot(modular=false) {
+    const layout=modular?JSON.parse(readFileSync('tests/fixtures/modular-office.json','utf8')).layout:starterLayout(4);
     return {team_id:'team',self_id:'alice',admin:true,sequence:1,server_time:Date.now(),inactivity_seconds:300,
-        features:{speech:true,reactions:true,calls:true},accessories:[0,1,2,3],channels:{project:{id:'project-channel',name:'Brain in Cup'}},layout,
+        features:{speech:true,reactions:true,calls:true},accessories:[0,1,2,3],channels:{},layout,
         players:['alice','bob','charlie','dana'].map((name,i)=>({user_id:name,name:name[0].toUpperCase()+name.slice(1),username:name,desk_id:i+1,
             floor:'hq',x:layout.desks[i].seat.x,y:layout.desks[i].seat.y,direction:3,posture:'sitting',viewing:i===0,status:['online','away','dnd','offline'][i],
             avatar:{skin:i,hair:i,hair_color:i,shirt:i,style:0,accessory:0}}))};
 }
-async function setup(page, {denyFirstJoin=false}={}) {
-    const data=snapshot(),calls=[];
+async function setup(page, {denyFirstJoin=false,modular=false,admin=true}={}) {
+    const data=snapshot(modular),calls=[];
+    data.admin=admin;
     let settings={version:1,enabled:true,eligible_team_ids:['team'],inactivity_seconds:300,features:data.features,accessories:data.accessories,room_channels:{}};
     await page.route(`**/plugins/${id}/api/**`,async route=>{
         const req=route.request(),path=new URL(req.url()).pathname,body=req.postDataJSON();
@@ -45,6 +55,34 @@ async function setup(page, {denyFirstJoin=false}={}) {
         if(path.endsWith('/api/admin')) {
             if(req.method()==='POST') settings={...body,version:body.version+1};
             result={settings,teams:[{id:'team',name:'Elevator Robot'}],master_enabled:true};
+        } else if(path.endsWith('/room-channels')) {
+            const choices=[
+                {id:'town-square',name:'town-square',display_name:'Town Square',type:'O'},
+                {id:'team-lounge',name:'team-lounge',display_name:'Team Lounge',type:'O'},
+                {id:'planning',name:'planning',display_name:'Project Planning',type:'P'},
+            ];
+            if(req.method()==='GET'){
+                const room=new URL(req.url()).searchParams.get('room'),channel=data.channels[room];
+                result={version:settings.version,room_id:room,linked:!!channel,channel:choices.find(c=>c.id===channel?.id)||null,choices};
+            }else{
+                if(body.version!==settings.version){await route.fulfill({status:409,json:{error:'Room links changed; reload before saving'}});return;}
+                const choice=choices.find(c=>c.id===body.channel_id);
+                if(choice)data.channels[body.room_id]={id:choice.id,name:choice.display_name,slug:choice.name};
+                else delete data.channels[body.room_id];
+                settings.version++;result=data;
+            }
+        } else if(path.endsWith('/building')) {
+            const catalog=JSON.parse(readFileSync('tests/fixtures/modular-office.json','utf8')).catalog;
+            if(req.method()==='GET') result={catalog,state:data.layout.building};
+            else {
+                const state=data.layout.building;
+                if(body.kind==='attach') {
+                    const def=catalog[body.type],id=`module-${state.next_tile++}`,x=body.side==='left'?0:18,y=7+body.bay*(catalog.hallway.height-1);
+                    state.tiles.push({id,type:body.type,floor:body.floor,bay:body.bay,side:body.side,name:def.name,manual:true,protected:false,x,y,desk_ids:[],rotation:0,mirrored:body.mirrored});
+                    data.layout.rooms.push({id,name:def.name,floor:body.floor,x,y,w:def.width,h:def.height,door:body.side==='left'?'right':'left',style:def.style});
+                }
+                state.revision++;data.layout.version=state.revision;result=data;
+            }
         } else if(path.endsWith('/avatar')) {data.players[0].avatar=body;result=body;}
         else if(path.endsWith('/join') || path.endsWith('/office/team')) {
             if(denyFirstJoin && path.endsWith('/join')) {denyFirstJoin=false;await route.fulfill({status:403,json:{error:'Office disabled'}});return;}
@@ -66,8 +104,12 @@ async function setup(page, {denyFirstJoin=false}={}) {
 }
 test('real Phaser office renders, moves, customizes and cleans up',async({page})=>{
     const {data,calls,errors}=await setup(page);
-    await expect(page.getByRole('heading',{name:/^The Office/})).toBeVisible();
-    await expect(page.locator('.erhq-panel-body').getByRole('heading',{name:'People',exact:true})).toBeVisible();
+    await expect(page.getByRole('dialog',{name:'Virtual office',exact:true})).toBeVisible();
+    await expect(page.locator('.erhq-header,.erhq-live')).toHaveCount(0);
+    await expect(page.locator('.erhq')).not.toContainText('Connected to our little world');
+    await expect(page.locator('.erhq')).not.toContainText('Your desk is a home base, not an attendance record.');
+    await expect(page.getByRole('dialog',{name:'Office tools'})).toHaveCount(0);
+    await expect(page.getByRole('complementary',{name:'Current room chat'})).toBeVisible();
     await expect(page.locator('.erhq-panel-body svg')).toHaveCount(0);
     await expect(page.getByRole('button',{name:'Center on me',exact:true})).toHaveCount(0);
     await clickSelf(page,data);
@@ -79,7 +121,7 @@ test('real Phaser office renders, moves, customizes and cleans up',async({page})
     await page.keyboard.down('ArrowDown');
     await expect.poll(()=>calls.filter(c=>c.path.endsWith('/input') && c.body.dy===1).length).toBeGreaterThan(0);
     await page.keyboard.up('ArrowDown');
-    await page.getByRole('button',{name:/Customize Character/}).click();
+    await officeMenu(page,'Customize character');
     await page.getByRole('combobox',{name:'Hair',exact:true}).selectOption('2');
     await page.getByLabel('Skin tone 6',{exact:true}).click();
     await page.getByRole('button',{name:'Save character'}).click();
@@ -102,10 +144,11 @@ test('multiplayer events, temporary bubbles, people and direct messages',async({
         data.players[1].x=14.5;data.players[1].y=10.5;data.sequence++;
         window.ws[`custom_${id}_state`]({data});
     },{id,data});
+    await composer(page);
     await page.getByLabel('Disappears in 6s').fill('Hello from the workshop');
     await page.getByRole('button',{name:'Send temporary message'}).click();
     await expect(page.getByRole('status').filter({hasText:'Alice: Hello from the workshop'})).toBeVisible();
-    await page.getByRole('button',{name:/Online Users/}).click();
+    await officeMenu(page,'People');
     await page.getByRole('button',{name:/Bob.*away/}).click();
     await page.getByRole('menuitem',{name:'Send direct message'}).click();
     await expect.poll(()=>page.evaluate(()=>window.lastNavigation)).toBe('/elevator-robot/messages/@bob');
@@ -132,13 +175,404 @@ test('rounded message and emoji bubbles render with a character-directed tail',a
 });
 test('administrator configuration and keyboard-safe host navigation',async({page})=>{
     const {calls,errors}=await setup(page);
-    await page.getByRole('button',{name:'Settings',exact:true}).click();
+    await officeMenu(page,'Settings');
     await page.getByRole('button',{name:'Administration',exact:true}).click();
     await page.getByLabel('Return after inactivity (minutes)').fill('8');
     await page.getByRole('button',{name:'Save office settings'}).click();
     await expect.poll(()=>calls.findLast(c=>c.path.endsWith('/api/admin') && c.method==='POST')?.body.inactivity_seconds).toBe(480);
     await page.evaluate(()=>window.hostNavigate());
     await expect(page.locator('.erhq')).toHaveCount(0);
+    expect(errors).toEqual([]);
+});
+test('office menu opens tools separately while current room chat stays visible',async({page})=>{
+    await setup(page,{modular:true});
+    const toolbar=page.getByRole('navigation',{name:'Office controls'});
+    await expect(page.getByRole('dialog',{name:'Office tools'})).toHaveCount(0);
+    for(const name of ['Customize Character','Online Users','Office Map','Building mode']) {
+        await expect(toolbar.getByRole('button',{name,exact:false})).toHaveCount(0);
+    }
+    await toolbar.getByRole('button',{name:'Office menu',exact:true}).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('menuitem',{name:'Customize character',exact:true})).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(page.getByRole('menuitem',{name:'People',exact:true})).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog',{name:'Virtual office'})).toBeVisible();
+    await expect(page.getByRole('menu',{name:'Office menu',exact:true})).toHaveCount(0);
+    await officeMenu(page,'People');
+    await expect(page.getByRole('dialog',{name:'Office tools'})).toBeVisible();
+    await expect(page.getByRole('complementary',{name:'Current room chat'})).toBeVisible();
+    await page.getByRole('button',{name:'Close panel',exact:true}).click();
+    await expect(page.getByRole('dialog',{name:'Office tools'})).toHaveCount(0);
+    await composer(page);
+    await expect(page.getByRole('dialog',{name:'Office tools'})).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(page.getByLabel('Disappears in 6s')).toHaveCount(0);
+    await page.screenshot({path:'dist/office-unobstructed.png'});
+});
+test('chair backrests occlude seated users and walkers behind them, but not walkers in front',async({page})=>{
+    await page.emulateMedia({reducedMotion:'reduce'});
+    const frames=JSON.parse(readFileSync('assets/office.json','utf8')).frames;
+    await page.addInitScript(({front,seat,empty})=>{
+        let selfSource;
+        window.seatDraws=[];
+        const draw=CanvasRenderingContext2D.prototype.drawImage;
+        CanvasRenderingContext2D.prototype.drawImage=function(image,...args) {
+            if(this.canvas instanceof HTMLCanvasElement && this.canvas.closest('.erhq-canvas')) {
+                const m=this.getTransform(),base={x:m.e,y:m.f,zoom:Math.hypot(m.a,m.b)};
+                if(image instanceof HTMLCanvasElement && image.width===768 && image.height===48) {
+                    selfSource ||= image;
+                    if(image===selfSource)window.seatDraws.push({...base,kind:'self',frame:args[0]/32});
+                } else if(args[0]===front.x && args[1]===front.y) {
+                    window.seatDraws.push({...base,kind:'front'});
+                } else if(args[0]===seat.x && args[1]===seat.y) {
+                    window.seatDraws.push({...base,kind:'seat'});
+                } else if(args[0]===empty.x && args[1]===empty.y) {
+                    window.seatDraws.push({...base,kind:'empty'});
+                }
+                if(window.seatDraws.length>5000)window.seatDraws.splice(0,3000);
+            }
+            return draw.call(this,image,...args);
+        };
+    },{front:frames.chair_front.frame,seat:frames.chair_north_base.frame,empty:frames.chair_north.frame});
+    const {data,errors}=await setup(page);
+    const seatY=data.players[0].y;
+    const rendered=()=>page.evaluate(deltaY=>{
+        const self=window.seatDraws.findLast(d=>d.kind==='self');
+        if(!self)return null;
+        const atChair=d=>Math.abs(d.x-self.x+16*self.zoom)<2 &&
+            Math.abs(d.y-self.y-(deltaY*32+(self.frame%6===5?2:12))*self.zoom)<2;
+        const front=window.seatDraws.findLast(d=>d.kind==='front' && atChair(d));
+        const seat=window.seatDraws.findLast(d=>d.kind==='seat' && atChair(d));
+        const empty=window.seatDraws.findLast(d=>d.kind==='empty' && atChair(d));
+        return {self,front:!!front,empty:!!empty,frontBeforeUser:!!front &&
+            window.seatDraws.lastIndexOf(front)<window.seatDraws.lastIndexOf(self),ordered:!!front && !!seat &&
+            window.seatDraws.lastIndexOf(seat)<window.seatDraws.lastIndexOf(self) &&
+            window.seatDraws.lastIndexOf(front)>window.seatDraws.lastIndexOf(self)};
+    },seatY-data.players[0].y);
+    await expect.poll(async()=>(await rendered())?.self.frame).toBe(23);
+    await expect.poll(async()=>(await rendered())?.front).toBe(true);
+    await expect.poll(async()=>(await rendered())?.ordered).toBe(true);
+    await expect.poll(async()=>(await rendered())?.empty).toBe(false);
+    // Actual pixel evidence: the backrest must cover the upper torso, not just
+    // draw later while missing the character and leaving them perched above it.
+    const upperBack=await page.locator('.erhq-canvas canvas').evaluate(canvas=>{
+        const self=window.seatDraws.findLast(d=>d.kind==='self');
+        const x=Math.round(self.x+0.5*self.zoom),y=Math.round(self.y-26.5*self.zoom);
+        return [...canvas.getContext('2d').getImageData(x,y,1,1).data].slice(0,3).join(',');
+    });
+    const chairPalette=['36,60,67','54,89,91','86,126,121','113,149,138','37,71,74','136,165,154'];
+    expect(chairPalette).toContain(upperBack);
+    await page.screenshot({path:'dist/office-seated.png'});
+    data.players[0].posture='standing';data.sequence++;
+    await page.evaluate(({id,data})=>{
+        window.seatDraws=[];
+        window.ws[`custom_${id}_state`]({data});
+    },{id,data});
+    await expect.poll(()=>page.evaluate(()=>window.seatDraws.findLast(d=>d.kind==='self')?.frame)).toBe(18);
+    await expect.poll(async()=>(await rendered())?.front).toBe(true);
+    await expect.poll(async()=>(await rendered())?.ordered).toBe(true);
+    await expect.poll(async()=>(await rendered())?.empty).toBe(false);
+    const coveredLeg=await page.locator('.erhq-canvas canvas').evaluate(canvas=>{
+        const self=window.seatDraws.findLast(d=>d.kind==='self');
+        return [...canvas.getContext('2d').getImageData(
+            Math.round(self.x-2.5*self.zoom),Math.round(self.y-12.5*self.zoom),1,1).data].slice(0,3).join(',');
+    });
+    expect(chairPalette).toContain(coveredLeg);
+    await page.screenshot({path:'dist/office-standing.png'});
+    // Step toward the camera past the chair's near-side sorting plane.
+    data.players[0].y=seatY+0.75;data.sequence++;
+    await page.evaluate(({id,data})=>{
+        window.seatDraws=[];
+        window.ws[`custom_${id}_state`]({data});
+    },{id,data});
+    await expect.poll(()=>page.evaluate(()=>window.seatDraws.findLast(d=>d.kind==='self')?.frame)).toBe(18);
+    await expect.poll(async()=>(await rendered())?.frontBeforeUser).toBe(true);
+    await page.screenshot({path:'dist/office-walking-in-front-of-chair.png'});
+    expect(errors).toEqual([]);
+});
+test('room chat follows physical location, posts only to the current channel and clears stale drafts',async({page})=>{
+    const sent=[];
+    await page.route('**/api/v4/channels/*/posts?*',async route=>{
+        const cid=new URL(route.request().url()).pathname.split('/')[4];
+        await route.fulfill({json:{order:['greeting'],posts:{greeting:{id:'greeting',channel_id:cid,user_id:'bob',message:`Hello ${cid}`,create_at:Date.now()}}}});
+    });
+    await page.route('**/api/v4/posts',async route=>{
+        const body=route.request().postDataJSON();sent.push(body);
+        await route.fulfill({json:{id:'sent',user_id:'alice',...body,create_at:Date.now()}});
+    });
+    const {data,calls,errors}=await setup(page);
+    data.channels.engineering={id:'engineering-chat',name:'Engineering'};
+    data.channels.project={id:'project-channel',name:'Brain in Cup'};
+    data.sequence++;
+    const update=()=>page.evaluate(({id,data})=>window.ws[`custom_${id}_state`]({data}),{id,data});
+    await update();
+    const chat=page.getByRole('complementary',{name:'Current room chat'});
+    await expect(chat.getByRole('heading',{name:'ENGINEERING',exact:true})).toBeVisible();
+    await expect(chat).toContainText('Hello engineering-chat');
+    await chat.getByLabel('Message this room').fill('Here in engineering');
+    await chat.getByRole('button',{name:'Send message',exact:true}).click();
+    await expect.poll(()=>sent.length).toBe(1);
+    expect(sent[0]).toEqual({channel_id:'engineering-chat',message:'Here in engineering'});
+    await chat.getByLabel('Message this room').fill('unsent engineering draft');
+    const project=data.layout.rooms.find(r=>r.id==='project');
+    Object.assign(data.players[0],{x:project.x+2,y:project.y+2,posture:'standing'});
+    data.sequence++;await update();
+    await expect(chat).toContainText('Hello project-channel');
+    await expect(chat.getByLabel('Message this room')).toHaveValue('');
+    await chat.getByLabel('Message this room').fill('eeee');
+    expect(calls.filter(c=>c.body?.kind==='interact')).toEqual([]);
+    Object.assign(data.players[0],{x:14.5,y:10.5});
+    data.sequence++;await update();
+    await expect(chat.getByRole('heading',{name:'Hallway',exact:true})).toBeVisible();
+    await expect(chat.getByLabel('Message this room')).toHaveCount(0);
+    await expect(chat).not.toContainText('Hello project-channel');
+    await officeMenu(page,'People');
+    await expect(chat).toBeVisible();
+    await expect(page.getByRole('dialog',{name:'Office tools'})).toBeVisible();
+    expect(errors).toEqual([]);
+});
+test('rooms start disconnected and admins explicitly search, link and unlink chat by name',async({page})=>{
+    const reads=[],posts=[];
+    await page.context().addCookies([{name:'MMCSRF',value:'test-csrf',url:'http://127.0.0.1:8462'}]);
+    await page.route('**/api/v4/channels/*/posts?*',async route=>{
+        reads.push(route.request().url());
+        const cid=new URL(route.request().url()).pathname.split('/')[4];
+        await route.fulfill({json:{order:['hello'],posts:{hello:{id:'hello',channel_id:cid,user_id:'bob',message:'Explicitly linked chat',create_at:Date.now()}}}});
+    });
+    await page.route('**/api/v4/posts',async route=>{posts.push(route.request().postDataJSON());await route.fulfill({json:{}});});
+    const {data,calls,errors}=await setup(page,{modular:true});
+    const chat=page.getByRole('complementary',{name:'Current room chat'});
+    await expect(chat).toContainText('Rooms start disconnected');
+    expect(reads).toEqual([]);
+    expect(data.channels).toEqual({});
+    await chat.getByRole('button',{name:'Link chat channel',exact:true}).click();
+    await expect(chat.getByText('No channel linked',{exact:true})).toBeVisible();
+    await expect(chat.getByRole('button',{name:'Save channel link',exact:true})).toBeDisabled();
+    await chat.getByLabel('Find a chat channel',{exact:true}).fill('lounge');
+    await expect(chat.getByRole('radio')).toHaveCount(1);
+    await chat.getByRole('radio',{name:/Team Lounge/}).check();
+    await chat.getByRole('button',{name:'Save channel link',exact:true}).click();
+    await expect(chat).toContainText('Explicitly linked chat');
+    const command=calls.findLast(c=>c.path.endsWith('/room-channels')&&c.method==='POST');
+    expect(command.body).toMatchObject({room_id:'engineering',channel_id:'team-lounge'});
+    expect(command.headers['x-csrf-token']).toBe('test-csrf');
+    expect(posts).toEqual([]);
+    await chat.getByLabel('Message this room').fill('unsent draft');
+    await chat.getByRole('button',{name:'Change chat channel',exact:true}).click();
+    await chat.getByRole('button',{name:'Unlink chat channel',exact:true}).click();
+    await expect(chat.getByLabel('Message this room')).toHaveCount(0);
+    await expect(chat).not.toContainText('Explicitly linked chat');
+    expect(calls.findLast(c=>c.path.endsWith('/room-channels')&&c.method==='POST').body.channel_id).toBe('');
+    expect(posts).toEqual([]);
+    await officeMenu(page,'Room chat links');
+    await expect(page.getByRole('heading',{name:'Room chat links',exact:true})).toBeVisible();
+    await expect(page.getByLabel('Room to link',{exact:true})).toBeVisible();
+    await expect(page.getByPlaceholder('Channel ID (optional)')).toHaveCount(0);
+    expect(errors).toEqual([]);
+});
+test('channel linking is not offered to non-admins',async({page})=>{
+    const {calls}=await setup(page,{admin:false});
+    await expect(page.getByRole('button',{name:'Link chat channel',exact:true})).toHaveCount(0);
+    await page.getByRole('button',{name:'Office menu',exact:true}).click();
+    await expect(page.getByRole('menuitem',{name:'Room chat links',exact:true})).toHaveCount(0);
+    expect(calls.filter(c=>c.path.endsWith('/room-channels'))).toEqual([]);
+});
+test('a stale channel link is not retried or overwritten automatically',async({page})=>{
+    await setup(page);
+    let reads=0,writes=0;
+    await page.route(`**/plugins/${id}/api/office/team/room-channels*`,async route=>{
+        if(route.request().method()==='POST'){
+            writes++;await route.fulfill({status:409,json:{error:'Room links changed; reload before saving'}});
+        }else{
+            reads++;
+            const choice={id:'team-lounge',name:'team-lounge',display_name:'Team Lounge',type:'O'};
+            await route.fulfill({json:{version:reads,room_id:'engineering',linked:reads>1,channel:reads>1?choice:null,choices:[choice]}});
+        }
+    });
+    const chat=page.getByRole('complementary',{name:'Current room chat'});
+    await chat.getByRole('button',{name:'Link chat channel',exact:true}).click();
+    await chat.getByRole('radio',{name:/Team Lounge/}).check();
+    await chat.getByRole('button',{name:'Save channel link',exact:true}).click();
+    await expect(chat.getByRole('alert')).toContainText('Room links changed');
+    expect(writes).toBe(1);
+    await chat.getByRole('button',{name:'Reload channel choices',exact:true}).click();
+    await expect(chat).toContainText('Connected to #team-lounge');
+    await expect(chat.getByRole('button',{name:'Save channel link',exact:true})).toBeDisabled();
+    expect(writes).toBe(1);
+    expect(reads).toBe(2);
+});
+test('E cycles nearby mouse targets, opens colleague actions, and never steals typing',async({page})=>{
+    const {data,errors}=await setup(page);
+    Object.assign(data.players[1],{x:data.players[0].x+1,y:data.players[0].y,floor:data.players[0].floor});
+    data.sequence++;
+    await page.evaluate(({id,data})=>window.ws[`custom_${id}_state`]({data}),{id,data});
+    await page.locator('.erhq-canvas').focus();
+    let found=false;
+    for(let i=0;i<12;i++) {
+        await page.keyboard.press('e');
+        await expect(page.getByRole('menu')).toBeVisible();
+        if(await page.getByRole('menu',{name:'Actions for Bob',exact:true}).count()) {found=true;break;}
+    }
+    expect(found).toBe(true);
+    await expect(page.getByRole('menuitem',{name:'Send direct message',exact:true})).toBeVisible();
+    await page.keyboard.press('Escape');
+    await composer(page);
+    await page.keyboard.type('eeee meet me here');
+    await expect(page.getByLabel('Disappears in 6s')).toHaveValue('eeee meet me here');
+    await expect(page.getByRole('menu')).toHaveCount(0);
+    expect(errors).toEqual([]);
+});
+test('modular building renders and administrator blueprint previews placement and revisions',async({page})=>{
+    const {data,calls,errors}=await setup(page,{modular:true});
+    await officeMenu(page,'Building mode');
+    await expect(page.getByRole('heading',{name:'A little room to grow'})).toBeVisible();
+    await page.getByRole('button',{name:'Empty room Shared space'}).click();
+    await page.getByText('Connection shortcuts · keyboard placement',{exact:true}).click();
+    await page.getByRole('button',{name:'left connection 1: Meeting room'}).click();
+    await expect(page.getByRole('button',{name:'Apply room changes',exact:true})).toBeVisible();
+    await expect(page.getByRole('button',{name:'Remove room',exact:true})).toBeDisabled();
+    await page.getByRole('button',{name:'right connection 2: empty'}).click();
+    await expect(page.getByText('Valid placement · connected and within capacity.',{exact:true})).toBeVisible();
+    const revision=data.layout.building.revision;
+    await page.getByRole('button',{name:'Place room',exact:true}).click();
+    await expect.poll(()=>calls.findLast(c=>c.path.endsWith('/building') && c.method==='POST')?.body)
+        .toMatchObject({kind:'place',type:'empty',y:16,side:'right',revision});
+    await expect(page.getByRole('status').filter({hasText:'Building saved and synchronized.'})).toBeVisible();
+    await page.getByRole('button',{name:'Fit office map',exact:true}).click();
+    await page.evaluate(()=>new Promise(resolve=>{let n=0;function frame(){if(++n===4)resolve();else requestAnimationFrame(frame);}requestAnimationFrame(frame);}));
+    await page.screenshot({path:'dist/office-modular-building.png'});
+    await page.getByLabel('Blueprint floor').selectOption(data.layout.building.floors[1].id);
+    await expect(page.getByRole('button',{name:'left connection 1: Meeting room'})).toBeVisible();
+    await page.getByRole('button',{name:'Exit building mode',exact:true}).click();
+    await expect(page.getByRole('dialog',{name:'Office tools'})).toHaveCount(0);
+    expect(errors).toEqual([]);
+});
+test('visual placement spots preview automatic spine growth without an extension action',async({page})=>{
+    const {data,calls,errors}=await setup(page,{modular:true});
+    await officeMenu(page,'Building mode');
+    await expect(page.getByRole('button',{name:'Extend hallway',exact:true})).toHaveCount(0);
+    await page.getByRole('button',{name:'Private office 1 workstations',exact:true}).click();
+    await expect(page.locator('.erhq-room-thumbnail')).toHaveCount(6);
+    const end=data.layout.building.floors[0].hall_end;
+    await page.getByRole('button',{name:`Preview Private office on left at row ${end}`,exact:true}).click();
+    await expect(page.locator('.erhq-spine-preview')).toBeVisible();
+    await expect(page.locator('.erhq-room-ghost')).toHaveAttribute('data-valid','true');
+    expect(calls.filter(c=>c.path.endsWith('/building')&&c.method==='POST')).toEqual([]);
+    await page.getByRole('button',{name:'Place room',exact:true}).click();
+    await expect.poll(()=>calls.findLast(c=>c.path.endsWith('/building')&&c.method==='POST')?.body)
+        .toMatchObject({kind:'place',type:'individual',side:'left',y:end});
+    expect(errors).toEqual([]);
+});
+test('room blocks preview desk sizing, rotation, invalid resizing and keyboard cancellation',async({page})=>{
+    const {calls,errors}=await setup(page,{modular:true});
+    await officeMenu(page,'Building mode');
+    await page.getByRole('button',{name:'Shared office 4 workstations',exact:true}).click();
+    await page.getByText('Connection shortcuts · keyboard placement',{exact:true}).click();
+    await page.getByRole('button',{name:'right connection 2: empty',exact:true}).click();
+    await page.getByLabel('Desks in office',{exact:true}).fill('2');
+    await expect(page.getByLabel('Room width',{exact:true})).toHaveValue('10');
+    await expect(page.getByLabel('Room length',{exact:true})).toHaveValue('7');
+    const grid=page.getByRole('group',{name:'Room block grid',exact:true});
+    await grid.focus();await page.keyboard.press('r');
+    await expect(page.getByLabel('Room width',{exact:true})).toHaveValue('7');
+    await expect(page.getByLabel('Room length',{exact:true})).toHaveValue('10');
+    await page.getByLabel('Room length',{exact:true}).fill('7');
+    await expect(page.locator('.erhq-room-ghost')).toHaveAttribute('data-valid','false');
+    await expect(page.getByRole('button',{name:'Place room',exact:true})).toBeDisabled();
+    await page.getByRole('button',{name:'Fit to contents',exact:true}).click();
+    await expect(page.locator('.erhq-room-ghost')).toHaveAttribute('data-valid','true');
+    await grid.focus();await page.keyboard.press('Escape');
+    await expect(page.locator('.erhq-room-ghost')).toHaveCount(0);
+    expect(calls.filter(c=>c.path.endsWith('/building')&&c.method==='POST')).toHaveLength(0);
+    expect(errors).toEqual([]);
+});
+test('whole room pointer dragging and corner resizing save only valid snapped footprints',async({page})=>{
+    const {calls,errors}=await setup(page,{modular:true});
+    await officeMenu(page,'Building mode');
+    const grid=page.getByRole('group',{name:'Room block grid',exact:true});
+    await grid.scrollIntoViewIfNeeded();
+    async function screen(x,y) {
+        return grid.evaluate((node,{x,y})=>{
+            const p=node.createSVGPoint();p.x=x;p.y=y;
+            const q=p.matrixTransform(node.getScreenCTM());return {x:q.x,y:q.y};
+        },{x,y});
+    }
+    const start=await screen(8,19),blocked=await screen(23,12);
+    await page.mouse.move(start.x,start.y);await page.mouse.down();
+    await page.mouse.move(blocked.x,blocked.y,{steps:12});await page.mouse.up();
+    await expect(page.locator('.erhq-room-ghost')).toHaveAttribute('data-valid','false');
+    expect(calls.filter(c=>c.path.endsWith('/building')&&c.method==='POST')).toHaveLength(0);
+    await grid.focus();await page.keyboard.press('Escape');
+    const target=await screen(23,19);
+    await page.mouse.move(start.x,start.y);await page.mouse.down();
+    await page.mouse.move(target.x,target.y,{steps:12});await page.mouse.up();
+    await expect.poll(()=>calls.findLast(c=>c.path.endsWith('/building')&&c.method==='POST')?.body)
+        .toMatchObject({kind:'transform',id:'module-3',side:'right',y:14,desk_count:4});
+    // The transport mock deliberately retains the original geometry; resize the
+    // selected original block and inspect the independently submitted rectangle.
+    await page.getByRole('button',{name:'Room block: Shared office (module-3)',exact:true}).click();
+    const handle=page.getByRole('button',{name:'Resize selected room',exact:true});
+    await handle.scrollIntoViewIfNeeded();
+    const corner=await handle.boundingBox(),end=await screen(3,25);
+    await page.mouse.move(corner.x+corner.width/2,corner.y+corner.height/2);await page.mouse.down();
+    await page.mouse.move(end.x,end.y,{steps:12});await page.mouse.up();
+    await expect.poll(()=>calls.findLast(c=>c.path.endsWith('/building')&&c.method==='POST')?.body)
+        .toMatchObject({kind:'transform',width:11,height:11,desk_count:4});
+    expect(errors).toEqual([]);
+});
+test.describe('touch room editor',()=>{
+test.use({hasTouch:true});
+test('placement controls and grid stay inside the tools window',async({page})=>{
+    await page.setViewportSize({width:430,height:932});
+    const {errors}=await setup(page,{modular:true});
+    await officeMenu(page,'Building mode');
+    await page.getByRole('button',{name:'Shared office 4 workstations',exact:true}).click();
+    await page.getByLabel('Desks in office',{exact:true}).fill('1');
+    const grid=page.getByRole('group',{name:'Room block grid',exact:true});
+    await grid.scrollIntoViewIfNeeded();
+    const target=await grid.evaluate(node=>{
+        const p=node.createSVGPoint();p.x=23;p.y=16;
+        const q=p.matrixTransform(node.getScreenCTM());return {x:q.x,y:q.y};
+    });
+    await page.touchscreen.tap(target.x,target.y);
+    await expect(page.locator('.erhq-room-ghost')).toHaveAttribute('data-valid','true');
+    await expect(page.getByRole('button',{name:'Place room',exact:true})).toBeEnabled();
+    expect(await page.locator('.erhq-tools').evaluate(n=>n.scrollWidth<=n.clientWidth)).toBe(true);
+    await page.screenshot({path:'dist/room-block-touch.png'});
+    expect(errors).toEqual([]);
+});
+});
+test('modular exterior stays closed and has no dark drop-offs when fitting, panning or resizing',async({page})=>{
+    const {errors}=await setup(page,{modular:true});
+    async function noPits() {
+        await page.evaluate(()=>new Promise(resolve=>{let n=0;function frame(){if(++n===4)resolve();else requestAnimationFrame(frame);}requestAnimationFrame(frame);}));
+        const count=await page.locator('.erhq-canvas canvas').evaluate(canvas=>{
+            const pixels=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;
+            let count=0;
+            for(let i=0;i<pixels.length;i+=4)if(pixels[i]===23 && pixels[i+1]===47 && pixels[i+2]===51)count++;
+            return count;
+        });
+        expect(count).toBe(0);
+    }
+    for(const viewport of [{width:1600,height:1100},{width:2100,height:850},{width:430,height:932}]) {
+        await page.setViewportSize(viewport);
+        await page.getByRole('button',{name:'Fit office map',exact:true}).click();
+        await noPits();
+        await page.getByRole('button',{name:'Center on my character',exact:true}).click();
+        const box=await page.locator('.erhq-canvas canvas').boundingBox();
+        for(const offset of [-2000,2000]) {
+            await page.mouse.move(box.x+box.width/2,box.y+box.height/2);
+            await page.mouse.down({button:'middle'});
+            await page.mouse.move(box.x+box.width/2+offset,box.y+box.height/2,{steps:3});
+            await page.mouse.up({button:'middle'});
+            await noPits();
+        }
+    }
+    await page.setViewportSize({width:1600,height:1100});
+    await page.getByRole('button',{name:'Center on my character',exact:true}).click();
+    await noPits();
+    await page.screenshot({path:'dist/office-closed-exterior.png'});
     expect(errors).toEqual([]);
 });
 test('WoW-style character, self-target, map, social and chat shortcuts work without stealing typing',async({page})=>{
@@ -160,7 +594,7 @@ test('WoW-style character, self-target, map, social and chat shortcuts work with
     await page.keyboard.press('m');
     await expect(page.getByRole('heading',{name:'Around the workshop'})).toBeVisible();
     await page.keyboard.press('m');
-    await expect(page.getByRole('heading',{name:'People',exact:true})).toBeVisible();
+    await expect(page.getByRole('dialog',{name:'Office tools'})).toHaveCount(0);
     await page.keyboard.press('o');
     await expect(page.getByText('3 online · 1 viewing the office')).toBeVisible();
     await page.keyboard.press('o');
@@ -186,9 +620,12 @@ test('responsive touch view and reconnect handler',async({page})=>{
     await expect.poll(()=>calls.filter(c=>c.path.endsWith('/join')).length).toBe(2);
     expect(await page.locator('.erhq').evaluate(e=>e.scrollWidth<=innerWidth)).toBe(true);
     await page.screenshot({path:'dist/office-mobile.png'});
-    await page.getByRole('button',{name:'Help and Controls'}).click();
+    await officeMenu(page,'Help and controls');
     await expect(page.getByText('Touch',{exact:true})).toBeVisible();
-    await page.keyboard.press('Escape');await page.keyboard.press('Escape');
+    await expect(page.getByRole('button',{name:'Close panel',exact:true})).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog',{name:'Office tools',exact:true})).toHaveCount(0);
+    await page.keyboard.press('Escape');
     await expect(page.locator('.erhq')).toHaveCount(0);
     expect(errors).toEqual([]);
 });
@@ -205,7 +642,7 @@ test('disabled office remains administrable and can be re-entered',async({page})
     });
     await page.goto('/');await page.getByRole('button',{name:'Virtual HQ',exact:true}).click();
     await expect(page.getByRole('alert')).toContainText('Office disabled');
-    await page.getByRole('button',{name:'Settings',exact:true}).click();
+    await officeMenu(page,'Settings');
     await page.getByRole('button',{name:'Administration',exact:true}).click();
     await expect(page.getByLabel('Return after inactivity (minutes)')).toHaveValue('5');
     await page.getByRole('button',{name:'Re-enter office'}).click();
@@ -299,7 +736,7 @@ test('all map target types show hover previews without walking or opening panels
         expect(tooltip.x).toBeGreaterThanOrEqual(box.x);
         expect(tooltip.x+tooltip.width).toBeLessThanOrEqual(box.x+box.width+1);
         expect(tooltip.y+tooltip.height).toBeLessThanOrEqual(box.y+box.height+1);
-        await expect(page.locator('.erhq-panel-body').getByRole('heading',{name:'People',exact:true})).toBeVisible();
+        await expect(page.getByRole('dialog',{name:'Office tools'})).toHaveCount(0);
     }
     expect(calls.filter(c=>c.path.endsWith('/action'))).toHaveLength(before);
     await page.mouse.move(box.x+2,box.y+2);
@@ -365,14 +802,13 @@ for(const mobile of [false,true]) test.describe(`context wheel ${mobile?'touch':
         await expect(page.getByRole('menu')).toHaveCount(0);
         await expect(page.locator('.erhq')).toBeVisible();
         await openSelf();
-        await page.getByRole('heading',{name:'People',exact:true}).click();
+        await page.getByRole('button',{name:'Center on my character',exact:true}).click();
         await expect(page.getByRole('menu')).toHaveCount(0);
         // A real map click near the player's feet opens at that point, clamped
         // away from the bottom edge rather than covering the sidebar or footer.
         await page.getByRole('button',{name:'Center on my character',exact:true}).click();
         const box=await page.locator('.erhq-canvas canvas').boundingBox();
-        const x=box.x+box.width/2,y=box.y+box.height/2-40;
-        if(mobile) await page.touchscreen.tap(x,y); else await page.mouse.click(x,y);
+        await clickSelf(page,data);
         await expect(page.getByRole('menu')).toBeVisible();
         await withinMap();
         await page.setViewportSize(mobile?{width:390,height:844}:{width:1200,height:900});
@@ -385,9 +821,11 @@ test('textured flooring fills the viewport and desks have no public numbers',asy
     await page.setViewportSize({width:1400,height:1200});
     await page.addInitScript(()=>{
         window.officeText=[];
+        window.officeTextStyles=[];
         const original=CanvasRenderingContext2D.prototype.fillText;
         CanvasRenderingContext2D.prototype.fillText=function(text,...args) {
             window.officeText.push(String(text));
+            window.officeTextStyles.push({text:String(text),color:String(this.fillStyle),background:this.getImageData(0,0,1,1).data[3]});
             return original.call(this,text,...args);
         };
     });
@@ -411,13 +849,19 @@ test('textured flooring fills the viewport and desks have no public numbers',asy
     await expect.poll(flooring).toBe(true);
     const canvas=await page.locator('.erhq-canvas canvas').boundingBox();
     const zoom=Math.max(canvas.width/(data.layout.width*32),canvas.height/(data.layout.height*32));
-    const carpet=await page.locator('.erhq-canvas canvas').evaluate((c,{zoom,width,height})=>{
+    const flooringColor=await page.locator('.erhq-canvas canvas').evaluate((c,{zoom,width,height})=>{
         const x=Math.round(c.width/2+(3.5-width/2)*32*zoom);
         const y=Math.round(c.height/2+(4.5-height/2)*32*zoom);
         return Array.from(c.getContext('2d').getImageData(x,y,1,1).data);
     },{zoom,width:data.layout.width,height:data.layout.height});
-    expect(carpet[0]).toBeGreaterThan(carpet[1]*1.4);
-    expect(carpet[2]).toBeGreaterThan(carpet[1]);
+    expect(flooringColor[0]).toBeGreaterThan(flooringColor[1]);
+    expect(flooringColor[1]).toBeGreaterThan(flooringColor[2]);
+    await expect(page.locator('.erhq-scene-caption')).toHaveCount(0);
+    for(const room of data.layout.rooms){
+        const labels=await page.evaluate(name=>window.officeTextStyles.filter(t=>t.text===name),room.name);
+        expect(labels.length).toBeGreaterThan(0);
+        expect(labels.every(t=>t.color==='#273f3a'&&t.background===0)).toBe(true);
+    }
     const side=data.layout.rooms.find(r=>r.id==='reception');
     const wallColors=await page.locator('.erhq-canvas canvas').evaluate((c,{zoom,width,height,x,y})=>{
         const ctx=c.getContext('2d');
@@ -432,18 +876,18 @@ test('textured flooring fills the viewport and desks have no public numbers',asy
     await page.mouse.click(canvas.x+canvas.width/2+(desk.x+0.4-data.layout.width/2)*32*zoom,
         canvas.y+canvas.height/2+(desk.y+1-data.layout.height/2)*32*zoom);
     await expect(page.getByRole('menu',{name:'Actions for Desk · Alice',exact:true})).toBeVisible();
-    await expect(page.locator('.erhq-panel-body')).not.toContainText(/desk \d/i);
+    await expect(page.locator('.erhq')).not.toContainText(/desk \d/i);
     expect(await page.evaluate(()=>window.officeText.filter(t=>/^\d+$/.test(t)))).toEqual([]);
     const characterLabels=await page.evaluate(()=>window.officeText);
     expect(characterLabels).toContain('You');
     expect(characterLabels).toContain('Bob');
     expect(characterLabels).not.toContain('Alice · you');
     await expect(page.locator('.erhq')).not.toContainText(/cozy/i);
-    await page.getByRole('button',{name:/Online Users/}).click();
+    await officeMenu(page,'People');
     await expect(page.locator('.erhq-panel-body')).not.toContainText(/desk \d/i);
     await page.getByRole('button',{name:/Bob.*away/}).click();
     await expect(page.locator('.erhq-panel-body')).not.toContainText(/desk \d/i);
-    await page.getByRole('button',{name:'Back to welcome'}).click();
+    await page.getByRole('button',{name:'Close panel',exact:true}).click();
     mkdirSync('dist',{recursive:true});
     await page.screenshot({path:'dist/office-atmosphere.png'});
     await page.getByRole('button',{name:'Zoom out',exact:true}).click();
@@ -469,7 +913,7 @@ for (const mobile of [false,true]) test(`player-follow camera, overview, pan and
                 if(image===source) {
                     const m=this.getTransform();
                     window.selfDraw={x:m.e,y:m.f,zoom:Math.hypot(m.a,m.b),
-                        width:this.canvas.width,height:this.canvas.height,frame:(window.selfDraw?.frame || 0)+1};
+                        width:this.canvas.width,height:this.canvas.height,seated:args[0]/32%6===5,frame:(window.selfDraw?.frame || 0)+1};
                 }
             }
             return draw.call(this,image,...args);
@@ -482,7 +926,7 @@ for (const mobile of [false,true]) test(`player-follow camera, overview, pan and
         if(!d) return false;
         const expected=(p,size,extent)=>Math.max(size-(extent-p)*32*d.zoom,Math.min(size/2,p*32*d.zoom));
         return Math.abs(d.x-expected(player.x,d.width,layout.width))<4 &&
-            Math.abs(d.y-expected(player.y,d.height,layout.height)-4*d.zoom)<4;
+            Math.abs(d.y-expected(player.y,d.height,layout.height)-(d.seated?14:4)*d.zoom)<4;
     },{player:data.players[0],layout:data.layout});
     async function frames() {
         const before=(await rendered()).frame;

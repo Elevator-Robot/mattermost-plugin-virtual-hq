@@ -1,0 +1,1578 @@
+{
+  "layout": {
+    "version": 1,
+    "name": "The Office",
+    "width": 32,
+    "height": 24,
+    "tile_size": 32,
+    "floors": [
+      {
+        "id": "hq",
+        "name": "Floor 01",
+        "spawn": {
+          "x": 16.5,
+          "y": 5.5
+        }
+      },
+      {
+        "id": "floor-2",
+        "name": "Floor 02",
+        "spawn": {
+          "x": 16.5,
+          "y": 5.5
+        }
+      }
+    ],
+    "rooms": [
+      {
+        "id": "reception",
+        "name": "RECEPTION",
+        "floor": "hq",
+        "x": 10,
+        "y": 0,
+        "w": 12,
+        "h": 8,
+        "style": "slate",
+        "door": "bottom"
+      },
+      {
+        "id": "reception-floor-2",
+        "name": "RECEPTION",
+        "floor": "floor-2",
+        "x": 10,
+        "y": 0,
+        "w": 12,
+        "h": 8,
+        "style": "slate",
+        "door": "bottom"
+      },
+      {
+        "id": "conference",
+        "name": "Meeting room",
+        "floor": "hq",
+        "x": 4,
+        "y": 7,
+        "w": 10,
+        "h": 8,
+        "style": "carpet",
+        "door": "right"
+      },
+      {
+        "id": "break",
+        "name": "Breakroom",
+        "floor": "hq",
+        "x": 18,
+        "y": 7,
+        "w": 10,
+        "h": 8,
+        "style": "oak",
+        "door": "left"
+      },
+      {
+        "id": "engineering",
+        "name": "Shared office",
+        "floor": "hq",
+        "x": 4,
+        "y": 14,
+        "w": 10,
+        "h": 10,
+        "style": "oak",
+        "door": "right"
+      },
+      {
+        "id": "module-4",
+        "name": "Meeting room",
+        "floor": "floor-2",
+        "x": 4,
+        "y": 7,
+        "w": 10,
+        "h": 8,
+        "style": "carpet",
+        "door": "right"
+      },
+      {
+        "id": "module-5",
+        "name": "Breakroom",
+        "floor": "floor-2",
+        "x": 18,
+        "y": 7,
+        "w": 10,
+        "h": 8,
+        "style": "oak",
+        "door": "left"
+      }
+    ],
+    "objects": [
+      {
+        "id": "elevator-hq",
+        "kind": "elevator",
+        "label": "Elevator · choose a floor",
+        "floor": "hq",
+        "x": 14,
+        "y": 1,
+        "w": 3,
+        "h": 1.5,
+        "solid": true,
+        "room": "reception"
+      },
+      {
+        "id": "reception-hq",
+        "kind": "reception",
+        "label": "Welcome to the office",
+        "floor": "hq",
+        "x": 11,
+        "y": 3,
+        "w": 3,
+        "h": 1.5,
+        "solid": true,
+        "room": "reception"
+      },
+      {
+        "id": "robot-hq",
+        "kind": "robot",
+        "label": "Your friendly office robot",
+        "floor": "hq",
+        "x": 19,
+        "y": 3,
+        "w": 1,
+        "h": 1,
+        "solid": false,
+        "room": "reception"
+      },
+      {
+        "id": "plant-hq",
+        "kind": "plant",
+        "label": "",
+        "floor": "hq",
+        "x": 11,
+        "y": 6,
+        "w": 1,
+        "h": 1,
+        "solid": true,
+        "room": "reception"
+      },
+      {
+        "id": "void-hq-unbuilt-0",
+        "kind": "void",
+        "label": "",
+        "floor": "hq",
+        "x": 0,
+        "y": 0,
+        "w": 10,
+        "h": 7,
+        "solid": true
+      },
+      {
+        "id": "void-hq-unbuilt-1",
+        "kind": "void",
+        "label": "",
+        "floor": "hq",
+        "x": 22,
+        "y": 0,
+        "w": 10,
+        "h": 7,
+        "solid": true
+      },
+      {
+        "id": "void-hq-unbuilt-2",
+        "kind": "void",
+        "label": "",
+        "floor": "hq",
+        "x": 0,
+        "y": 7,
+        "w": 4,
+        "h": 17,
+        "solid": true
+      },
+      {
+        "id": "void-hq-unbuilt-3",
+        "kind": "void",
+        "label": "",
+        "floor": "hq",
+        "x": 28,
+        "y": 7,
+        "w": 4,
+        "h": 8,
+        "solid": true
+      },
+      {
+        "id": "void-hq-unbuilt-4",
+        "kind": "void",
+        "label": "",
+        "floor": "hq",
+        "x": 18,
+        "y": 15,
+        "w": 14,
+        "h": 8,
+        "solid": true
+      },
+      {
+        "id": "void-hq-unbuilt-5",
+        "kind": "void",
+        "label": "",
+        "floor": "hq",
+        "x": 14,
+        "y": 23,
+        "w": 18,
+        "h": 1,
+        "solid": true
+      },
+      {
+        "id": "elevator-floor-2",
+        "kind": "elevator",
+        "label": "Elevator · choose a floor",
+        "floor": "floor-2",
+        "x": 14,
+        "y": 1,
+        "w": 3,
+        "h": 1.5,
+        "solid": true,
+        "room": "reception-floor-2"
+      },
+      {
+        "id": "reception-floor-2",
+        "kind": "reception",
+        "label": "Welcome to the office",
+        "floor": "floor-2",
+        "x": 11,
+        "y": 3,
+        "w": 3,
+        "h": 1.5,
+        "solid": true,
+        "room": "reception-floor-2"
+      },
+      {
+        "id": "robot-floor-2",
+        "kind": "robot",
+        "label": "Your friendly office robot",
+        "floor": "floor-2",
+        "x": 19,
+        "y": 3,
+        "w": 1,
+        "h": 1,
+        "solid": false,
+        "room": "reception-floor-2"
+      },
+      {
+        "id": "plant-floor-2",
+        "kind": "plant",
+        "label": "",
+        "floor": "floor-2",
+        "x": 11,
+        "y": 6,
+        "w": 1,
+        "h": 1,
+        "solid": true,
+        "room": "reception-floor-2"
+      },
+      {
+        "id": "void-floor-2-unbuilt-0",
+        "kind": "void",
+        "label": "",
+        "floor": "floor-2",
+        "x": 0,
+        "y": 0,
+        "w": 10,
+        "h": 7,
+        "solid": true
+      },
+      {
+        "id": "void-floor-2-unbuilt-1",
+        "kind": "void",
+        "label": "",
+        "floor": "floor-2",
+        "x": 22,
+        "y": 0,
+        "w": 10,
+        "h": 7,
+        "solid": true
+      },
+      {
+        "id": "void-floor-2-unbuilt-2",
+        "kind": "void",
+        "label": "",
+        "floor": "floor-2",
+        "x": 0,
+        "y": 7,
+        "w": 4,
+        "h": 8,
+        "solid": true
+      },
+      {
+        "id": "void-floor-2-unbuilt-3",
+        "kind": "void",
+        "label": "",
+        "floor": "floor-2",
+        "x": 28,
+        "y": 7,
+        "w": 4,
+        "h": 8,
+        "solid": true
+      },
+      {
+        "id": "void-floor-2-unbuilt-4",
+        "kind": "void",
+        "label": "",
+        "floor": "floor-2",
+        "x": 14,
+        "y": 14,
+        "w": 4,
+        "h": 1,
+        "solid": true
+      },
+      {
+        "id": "void-floor-2-unbuilt-5",
+        "kind": "void",
+        "label": "",
+        "floor": "floor-2",
+        "x": 0,
+        "y": 15,
+        "w": 32,
+        "h": 9,
+        "solid": true
+      },
+      {
+        "id": "module-1-object-0",
+        "kind": "table",
+        "label": "Meeting table",
+        "floor": "hq",
+        "x": 7,
+        "y": 9,
+        "w": 4,
+        "h": 2,
+        "solid": true,
+        "room": "conference"
+      },
+      {
+        "id": "module-1-object-1",
+        "kind": "whiteboard",
+        "label": "Ideas",
+        "floor": "hq",
+        "x": 7,
+        "y": 8,
+        "w": 4,
+        "h": 1,
+        "solid": true,
+        "room": "conference"
+      },
+      {
+        "id": "module-1-object-2",
+        "kind": "chair",
+        "label": "Meeting chair",
+        "floor": "hq",
+        "x": 7,
+        "y": 12,
+        "w": 1,
+        "h": 1,
+        "solid": false,
+        "room": "conference",
+        "seat": {
+          "x": 7.5,
+          "y": 12.5
+        }
+      },
+      {
+        "id": "module-1-object-3",
+        "kind": "chair",
+        "label": "Meeting chair",
+        "floor": "hq",
+        "x": 8.5,
+        "y": 12,
+        "w": 1,
+        "h": 1,
+        "solid": false,
+        "room": "conference",
+        "seat": {
+          "x": 9,
+          "y": 12.5
+        }
+      },
+      {
+        "id": "module-1-object-4",
+        "kind": "chair",
+        "label": "Meeting chair",
+        "floor": "hq",
+        "x": 12,
+        "y": 12,
+        "w": 1,
+        "h": 1,
+        "solid": false,
+        "room": "conference",
+        "seat": {
+          "x": 12.5,
+          "y": 12.5
+        }
+      },
+      {
+        "id": "module-2-object-0",
+        "kind": "coffee",
+        "label": "Coffee",
+        "floor": "hq",
+        "x": 19,
+        "y": 8,
+        "w": 2,
+        "h": 2,
+        "solid": true,
+        "room": "break"
+      },
+      {
+        "id": "module-2-object-1",
+        "kind": "sofa",
+        "label": "Lounge seating",
+        "floor": "hq",
+        "x": 22,
+        "y": 12,
+        "w": 5,
+        "h": 1.5,
+        "solid": true,
+        "block_h": 0.65,
+        "room": "break",
+        "seat": {
+          "x": 24.5,
+          "y": 13.5
+        }
+      },
+      {
+        "id": "module-4-object-0",
+        "kind": "table",
+        "label": "Meeting table",
+        "floor": "floor-2",
+        "x": 7,
+        "y": 9,
+        "w": 4,
+        "h": 2,
+        "solid": true,
+        "room": "module-4"
+      },
+      {
+        "id": "module-4-object-1",
+        "kind": "whiteboard",
+        "label": "Ideas",
+        "floor": "floor-2",
+        "x": 7,
+        "y": 8,
+        "w": 4,
+        "h": 1,
+        "solid": true,
+        "room": "module-4"
+      },
+      {
+        "id": "module-4-object-2",
+        "kind": "chair",
+        "label": "Meeting chair",
+        "floor": "floor-2",
+        "x": 7,
+        "y": 12,
+        "w": 1,
+        "h": 1,
+        "solid": false,
+        "room": "module-4",
+        "seat": {
+          "x": 7.5,
+          "y": 12.5
+        }
+      },
+      {
+        "id": "module-4-object-3",
+        "kind": "chair",
+        "label": "Meeting chair",
+        "floor": "floor-2",
+        "x": 8.5,
+        "y": 12,
+        "w": 1,
+        "h": 1,
+        "solid": false,
+        "room": "module-4",
+        "seat": {
+          "x": 9,
+          "y": 12.5
+        }
+      },
+      {
+        "id": "module-4-object-4",
+        "kind": "chair",
+        "label": "Meeting chair",
+        "floor": "floor-2",
+        "x": 12,
+        "y": 12,
+        "w": 1,
+        "h": 1,
+        "solid": false,
+        "room": "module-4",
+        "seat": {
+          "x": 12.5,
+          "y": 12.5
+        }
+      },
+      {
+        "id": "module-5-object-0",
+        "kind": "coffee",
+        "label": "Coffee",
+        "floor": "floor-2",
+        "x": 19,
+        "y": 8,
+        "w": 2,
+        "h": 2,
+        "solid": true,
+        "room": "module-5"
+      },
+      {
+        "id": "module-5-object-1",
+        "kind": "sofa",
+        "label": "Lounge seating",
+        "floor": "floor-2",
+        "x": 22,
+        "y": 12,
+        "w": 5,
+        "h": 1.5,
+        "solid": true,
+        "block_h": 0.65,
+        "room": "module-5",
+        "seat": {
+          "x": 24.5,
+          "y": 13.5
+        }
+      }
+    ],
+    "desks": [
+      {
+        "id": 1,
+        "floor": "hq",
+        "x": 5,
+        "y": 15,
+        "seat": {
+          "x": 6.5,
+          "y": 17.5
+        }
+      },
+      {
+        "id": 2,
+        "floor": "hq",
+        "x": 9,
+        "y": 15,
+        "seat": {
+          "x": 10.5,
+          "y": 17.5
+        }
+      },
+      {
+        "id": 3,
+        "floor": "hq",
+        "x": 5,
+        "y": 19,
+        "seat": {
+          "x": 6.5,
+          "y": 21.5
+        }
+      },
+      {
+        "id": 4,
+        "floor": "hq",
+        "x": 9,
+        "y": 19,
+        "seat": {
+          "x": 10.5,
+          "y": 21.5
+        }
+      }
+    ],
+    "building": {
+      "schema": 4,
+      "revision": 1,
+      "config": {
+        "floor_capacity": 32,
+        "hallway_bays": 6,
+        "office_type": "shared"
+      },
+      "floors": [
+        {
+          "id": "hq",
+          "name": "Floor 01",
+          "bays": 2,
+          "manual": false,
+          "hall_end": 23
+        },
+        {
+          "id": "floor-2",
+          "name": "Floor 02",
+          "bays": 1,
+          "manual": true,
+          "hall_end": 14
+        }
+      ],
+      "tiles": [
+        {
+          "id": "module-1",
+          "type": "meeting",
+          "floor": "hq",
+          "bay": 0,
+          "side": "left",
+          "name": "Meeting room",
+          "manual": true,
+          "desk_ids": [],
+          "protected": true,
+          "x": 4,
+          "y": 7,
+          "rotation": 0,
+          "mirrored": false,
+          "grid": true,
+          "width": 10,
+          "height": 8,
+          "room_id": "conference"
+        },
+        {
+          "id": "module-2",
+          "type": "break",
+          "floor": "hq",
+          "bay": 0,
+          "side": "right",
+          "name": "Breakroom",
+          "manual": true,
+          "desk_ids": [],
+          "protected": true,
+          "x": 18,
+          "y": 7,
+          "rotation": 0,
+          "mirrored": false,
+          "grid": true,
+          "width": 10,
+          "height": 8,
+          "room_id": "break"
+        },
+        {
+          "id": "module-3",
+          "type": "shared",
+          "floor": "hq",
+          "bay": 0,
+          "side": "left",
+          "name": "Shared office",
+          "manual": false,
+          "desk_ids": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "protected": false,
+          "x": 4,
+          "y": 14,
+          "rotation": 0,
+          "mirrored": false,
+          "grid": true,
+          "width": 10,
+          "height": 10,
+          "room_id": "engineering"
+        },
+        {
+          "id": "module-4",
+          "type": "meeting",
+          "floor": "floor-2",
+          "bay": 0,
+          "side": "left",
+          "name": "Meeting room",
+          "manual": true,
+          "desk_ids": [],
+          "protected": true,
+          "x": 4,
+          "y": 7,
+          "rotation": 0,
+          "mirrored": false,
+          "grid": true,
+          "width": 10,
+          "height": 8,
+          "room_id": "module-4"
+        },
+        {
+          "id": "module-5",
+          "type": "break",
+          "floor": "floor-2",
+          "bay": 0,
+          "side": "right",
+          "name": "Breakroom",
+          "manual": true,
+          "desk_ids": [],
+          "protected": true,
+          "x": 18,
+          "y": 7,
+          "rotation": 0,
+          "mirrored": false,
+          "grid": true,
+          "width": 10,
+          "height": 8,
+          "room_id": "module-5"
+        }
+      ],
+      "assignments": {
+        "alice": 1,
+        "bob": 2,
+        "charlie": 3,
+        "dana": 4
+      },
+      "occupants": {
+        "alice": {
+          "id": "alice",
+          "kind": "human"
+        },
+        "bob": {
+          "id": "bob",
+          "kind": "human"
+        },
+        "charlie": {
+          "id": "charlie",
+          "kind": "human"
+        },
+        "dana": {
+          "id": "dana",
+          "kind": "human"
+        }
+      },
+      "next_desk": 5,
+      "next_tile": 6,
+      "next_floor": 3,
+      "foundation": [
+        {
+          "id": "hq-reception",
+          "type": "reception",
+          "floor": "hq",
+          "x": 10,
+          "y": 0,
+          "width": 12,
+          "height": 8,
+          "connections": {
+            "bottom": "hq-hall-0"
+          }
+        },
+        {
+          "id": "hq-hall-0",
+          "type": "hallway",
+          "floor": "hq",
+          "x": 13,
+          "y": 7,
+          "width": 6,
+          "height": 10,
+          "connections": {
+            "bottom": "hq-hall-1",
+            "left": "module-1",
+            "left-module-3": "module-3",
+            "right": "module-2",
+            "top": "hq-reception"
+          }
+        },
+        {
+          "id": "hq-hall-1",
+          "type": "hallway",
+          "floor": "hq",
+          "x": 13,
+          "y": 16,
+          "width": 6,
+          "height": 8,
+          "connections": {
+            "top": "hq-hall-0"
+          }
+        },
+        {
+          "id": "floor-2-reception",
+          "type": "reception",
+          "floor": "floor-2",
+          "x": 10,
+          "y": 0,
+          "width": 12,
+          "height": 8,
+          "connections": {
+            "bottom": "floor-2-hall-0"
+          }
+        },
+        {
+          "id": "floor-2-hall-0",
+          "type": "hallway",
+          "floor": "floor-2",
+          "x": 13,
+          "y": 7,
+          "width": 6,
+          "height": 8,
+          "connections": {
+            "left": "module-4",
+            "right": "module-5",
+            "top": "floor-2-reception"
+          }
+        }
+      ]
+    }
+  },
+  "catalog": {
+    "break": {
+      "id": "break",
+      "name": "Breakroom",
+      "width": 10,
+      "height": 8,
+      "style": "oak",
+      "capacity": 0,
+      "employee_capacity": 6,
+      "rotations": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "mirror": true,
+      "desks": null,
+      "objects": [
+        {
+          "kind": "coffee",
+          "label": "Coffee",
+          "x": 7,
+          "y": 1,
+          "w": 2,
+          "h": 2,
+          "solid": true
+        },
+        {
+          "kind": "sofa",
+          "label": "Lounge seating",
+          "x": 2,
+          "y": 4,
+          "w": 5,
+          "h": 1.5,
+          "solid": true
+        }
+      ],
+      "connections": [
+        {
+          "side": "left",
+          "offset": 4,
+          "width": 3
+        },
+        {
+          "side": "right",
+          "offset": 4,
+          "width": 3
+        }
+      ],
+      "boundaries": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 10,
+          "h": 1
+        },
+        {
+          "x": 0,
+          "y": 7,
+          "w": 10,
+          "h": 1
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "w": 1,
+          "h": 8
+        },
+        {
+          "x": 9,
+          "y": 0,
+          "w": 1,
+          "h": 8
+        }
+      ],
+      "walkable": [
+        {
+          "x": 1,
+          "y": 1,
+          "w": 8,
+          "h": 6
+        }
+      ],
+      "assets": [
+        "oak",
+        "wall",
+        "coffee",
+        "sofa"
+      ],
+      "behavior": "coffee"
+    },
+    "empty": {
+      "id": "empty",
+      "name": "Empty room",
+      "width": 8,
+      "height": 7,
+      "style": "oak",
+      "capacity": 0,
+      "employee_capacity": 0,
+      "rotations": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "mirror": true,
+      "desks": null,
+      "objects": null,
+      "connections": [
+        {
+          "side": "left",
+          "offset": 3,
+          "width": 3
+        },
+        {
+          "side": "right",
+          "offset": 3,
+          "width": 3
+        }
+      ],
+      "boundaries": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 8,
+          "h": 1
+        },
+        {
+          "x": 0,
+          "y": 6,
+          "w": 8,
+          "h": 1
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "w": 1,
+          "h": 7
+        },
+        {
+          "x": 7,
+          "y": 0,
+          "w": 1,
+          "h": 7
+        }
+      ],
+      "walkable": [
+        {
+          "x": 1,
+          "y": 1,
+          "w": 6,
+          "h": 5
+        }
+      ],
+      "assets": [
+        "oak",
+        "wall"
+      ],
+      "behavior": "customize"
+    },
+    "hallway": {
+      "id": "hallway",
+      "name": "Hallway extension",
+      "width": 6,
+      "height": 10,
+      "style": "oak",
+      "capacity": 0,
+      "employee_capacity": 16,
+      "rotations": [
+        0
+      ],
+      "mirror": false,
+      "desks": null,
+      "objects": null,
+      "connections": [
+        {
+          "side": "left",
+          "offset": 5,
+          "width": 3
+        },
+        {
+          "side": "right",
+          "offset": 5,
+          "width": 3
+        },
+        {
+          "side": "top",
+          "offset": 3,
+          "width": 4
+        },
+        {
+          "side": "bottom",
+          "offset": 3,
+          "width": 4
+        }
+      ],
+      "boundaries": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 6,
+          "h": 1
+        },
+        {
+          "x": 0,
+          "y": 9,
+          "w": 6,
+          "h": 1
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "w": 1,
+          "h": 10
+        },
+        {
+          "x": 5,
+          "y": 0,
+          "w": 1,
+          "h": 10
+        }
+      ],
+      "walkable": [
+        {
+          "x": 1,
+          "y": 0,
+          "w": 4,
+          "h": 10
+        }
+      ],
+      "assets": [
+        "oak",
+        "wall"
+      ],
+      "behavior": "passage"
+    },
+    "individual": {
+      "id": "individual",
+      "name": "Private office",
+      "width": 8,
+      "height": 7,
+      "style": "oak",
+      "capacity": 1,
+      "employee_capacity": 1,
+      "rotations": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "mirror": true,
+      "desks": [
+        {
+          "x": 2,
+          "y": 1
+        }
+      ],
+      "objects": null,
+      "connections": [
+        {
+          "side": "left",
+          "offset": 3,
+          "width": 3
+        },
+        {
+          "side": "right",
+          "offset": 3,
+          "width": 3
+        }
+      ],
+      "boundaries": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 8,
+          "h": 1
+        },
+        {
+          "x": 0,
+          "y": 6,
+          "w": 8,
+          "h": 1
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "w": 1,
+          "h": 7
+        },
+        {
+          "x": 7,
+          "y": 0,
+          "w": 1,
+          "h": 7
+        }
+      ],
+      "walkable": [
+        {
+          "x": 1,
+          "y": 1,
+          "w": 6,
+          "h": 5
+        }
+      ],
+      "assets": [
+        "oak",
+        "wall",
+        "desk",
+        "chair"
+      ],
+      "behavior": "workstation"
+    },
+    "meeting": {
+      "id": "meeting",
+      "name": "Meeting room",
+      "width": 10,
+      "height": 8,
+      "style": "carpet",
+      "capacity": 0,
+      "employee_capacity": 8,
+      "rotations": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "mirror": true,
+      "desks": null,
+      "objects": [
+        {
+          "kind": "table",
+          "label": "Meeting table",
+          "x": 3,
+          "y": 2,
+          "w": 4,
+          "h": 2,
+          "solid": true
+        },
+        {
+          "kind": "whiteboard",
+          "label": "Ideas",
+          "x": 2,
+          "y": 1,
+          "w": 4,
+          "h": 1,
+          "solid": true
+        },
+        {
+          "kind": "chair",
+          "label": "Meeting chair",
+          "x": 3,
+          "y": 5,
+          "w": 1,
+          "h": 1,
+          "solid": false
+        },
+        {
+          "kind": "chair",
+          "label": "Meeting chair",
+          "x": 5,
+          "y": 5,
+          "w": 1,
+          "h": 1,
+          "solid": false
+        },
+        {
+          "kind": "chair",
+          "label": "Meeting chair",
+          "x": 7,
+          "y": 5,
+          "w": 1,
+          "h": 1,
+          "solid": false
+        }
+      ],
+      "connections": [
+        {
+          "side": "left",
+          "offset": 4,
+          "width": 3
+        },
+        {
+          "side": "right",
+          "offset": 4,
+          "width": 3
+        }
+      ],
+      "boundaries": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 10,
+          "h": 1
+        },
+        {
+          "x": 0,
+          "y": 7,
+          "w": 10,
+          "h": 1
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "w": 1,
+          "h": 8
+        },
+        {
+          "x": 9,
+          "y": 0,
+          "w": 1,
+          "h": 8
+        }
+      ],
+      "walkable": [
+        {
+          "x": 1,
+          "y": 1,
+          "w": 8,
+          "h": 6
+        }
+      ],
+      "assets": [
+        "carpet",
+        "wall",
+        "table",
+        "whiteboard",
+        "chair",
+        "chair",
+        "chair"
+      ],
+      "behavior": "conversation"
+    },
+    "open": {
+      "id": "open",
+      "name": "Open workspace",
+      "width": 14,
+      "height": 10,
+      "style": "tile",
+      "capacity": 6,
+      "employee_capacity": 6,
+      "rotations": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "mirror": true,
+      "desks": [
+        {
+          "x": 2,
+          "y": 1
+        },
+        {
+          "x": 6,
+          "y": 1
+        },
+        {
+          "x": 10,
+          "y": 1
+        },
+        {
+          "x": 2,
+          "y": 6
+        },
+        {
+          "x": 6,
+          "y": 6
+        },
+        {
+          "x": 10,
+          "y": 6
+        }
+      ],
+      "objects": null,
+      "connections": [
+        {
+          "side": "left",
+          "offset": 5,
+          "width": 3
+        },
+        {
+          "side": "right",
+          "offset": 5,
+          "width": 3
+        }
+      ],
+      "boundaries": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 14,
+          "h": 1
+        },
+        {
+          "x": 0,
+          "y": 9,
+          "w": 14,
+          "h": 1
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "w": 1,
+          "h": 10
+        },
+        {
+          "x": 13,
+          "y": 0,
+          "w": 1,
+          "h": 10
+        }
+      ],
+      "walkable": [
+        {
+          "x": 1,
+          "y": 1,
+          "w": 12,
+          "h": 8
+        }
+      ],
+      "assets": [
+        "tile",
+        "wall",
+        "desk",
+        "chair"
+      ],
+      "behavior": "workstation"
+    },
+    "reception": {
+      "id": "reception",
+      "name": "Reception and elevator",
+      "width": 12,
+      "height": 8,
+      "style": "slate",
+      "capacity": 0,
+      "employee_capacity": 8,
+      "rotations": [
+        0
+      ],
+      "mirror": false,
+      "desks": null,
+      "objects": [
+        {
+          "kind": "elevator",
+          "label": "Elevator · choose a floor",
+          "x": 4,
+          "y": 1,
+          "w": 3,
+          "h": 1.5,
+          "solid": true
+        },
+        {
+          "kind": "reception",
+          "label": "Welcome to the office",
+          "x": 1,
+          "y": 3,
+          "w": 3,
+          "h": 1.5,
+          "solid": true
+        },
+        {
+          "kind": "robot",
+          "label": "Your friendly office robot",
+          "x": 9,
+          "y": 3,
+          "w": 1,
+          "h": 1,
+          "solid": false
+        },
+        {
+          "kind": "plant",
+          "label": "",
+          "x": 1,
+          "y": 6,
+          "w": 1,
+          "h": 1,
+          "solid": true
+        }
+      ],
+      "connections": [
+        {
+          "side": "bottom",
+          "offset": 6,
+          "width": 3
+        }
+      ],
+      "boundaries": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 12,
+          "h": 1
+        },
+        {
+          "x": 0,
+          "y": 7,
+          "w": 12,
+          "h": 1
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "w": 1,
+          "h": 8
+        },
+        {
+          "x": 11,
+          "y": 0,
+          "w": 1,
+          "h": 8
+        }
+      ],
+      "walkable": [
+        {
+          "x": 1,
+          "y": 1,
+          "w": 10,
+          "h": 6
+        }
+      ],
+      "assets": [
+        "slate",
+        "wall",
+        "elevator",
+        "reception",
+        "robot",
+        "plant",
+        "elevator",
+        "reception",
+        "robot"
+      ],
+      "behavior": "arrival"
+    },
+    "shared": {
+      "id": "shared",
+      "name": "Shared office",
+      "width": 10,
+      "height": 10,
+      "style": "oak",
+      "capacity": 4,
+      "employee_capacity": 4,
+      "rotations": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "mirror": true,
+      "desks": [
+        {
+          "x": 1,
+          "y": 1
+        },
+        {
+          "x": 6,
+          "y": 1
+        },
+        {
+          "x": 1,
+          "y": 6
+        },
+        {
+          "x": 6,
+          "y": 6
+        }
+      ],
+      "objects": null,
+      "connections": [
+        {
+          "side": "left",
+          "offset": 5,
+          "width": 3
+        },
+        {
+          "side": "right",
+          "offset": 5,
+          "width": 3
+        }
+      ],
+      "boundaries": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 10,
+          "h": 1
+        },
+        {
+          "x": 0,
+          "y": 9,
+          "w": 10,
+          "h": 1
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "w": 1,
+          "h": 10
+        },
+        {
+          "x": 9,
+          "y": 0,
+          "w": 1,
+          "h": 10
+        }
+      ],
+      "walkable": [
+        {
+          "x": 1,
+          "y": 1,
+          "w": 8,
+          "h": 8
+        }
+      ],
+      "assets": [
+        "oak",
+        "wall",
+        "desk",
+        "chair"
+      ],
+      "behavior": "workstation"
+    }
+  },
+  "collision": {
+    "floor-2": [
+      "00000000000000000000000000000000",
+      "00000000000111111111100000000000",
+      "00000000000111000111100000000000",
+      "00000000000000111111100000000000",
+      "00000000000000111111100000000000",
+      "00000000000111111111100000000000",
+      "00000000000011111111100000000000",
+      "00000000000000011100000000000000",
+      "00000111111110111101111111100000",
+      "00000110000110111100011111100000",
+      "00000110000111111111111111100000",
+      "00000111111111111111111111100000",
+      "00000111111111111111110000000000",
+      "00000111111110111101111111100000",
+      "00000000000000000000000000000000",
+      "00000000000000000000000000000000",
+      "00000000000000000000000000000000",
+      "00000000000000000000000000000000",
+      "00000000000000000000000000000000",
+      "00000000000000000000000000000000",
+      "00000000000000000000000000000000",
+      "00000000000000000000000000000000",
+      "00000000000000000000000000000000",
+      "00000000000000000000000000000000"
+    ],
+    "hq": [
+      "00000000000000000000000000000000",
+      "00000000000111111111100000000000",
+      "00000000000111000111100000000000",
+      "00000000000000111111100000000000",
+      "00000000000000111111100000000000",
+      "00000000000111111111100000000000",
+      "00000000000011111111100000000000",
+      "00000000000000011100000000000000",
+      "00000111111110111101111111100000",
+      "00000110000110111100011111100000",
+      "00000110000111111111111111100000",
+      "00000111111111111111111111100000",
+      "00000111111111111111110000000000",
+      "00000111111110111101111111100000",
+      "00000000000000111100000000000000",
+      "00000000100010111100000000000000",
+      "00000000100010111100000000000000",
+      "00000111111110111100000000000000",
+      "00000111111111111100000000000000",
+      "00000000100011111100000000000000",
+      "00000000100011111100000000000000",
+      "00000111111110111100000000000000",
+      "00000111111110111100000000000000",
+      "00000000000000000000000000000000"
+    ]
+  }
+}

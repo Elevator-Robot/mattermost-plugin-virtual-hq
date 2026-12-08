@@ -11,10 +11,23 @@ export type OfficeObject = {
 };
 export type Desk = {id: number; floor: string; x: number; y: number; seat: Point};
 export type Room = {id: string; name: string; floor: string; x: number; y: number; w: number; h: number; style: string; door: string};
+export type BuildingConfig = {floor_capacity:number;hallway_bays:number;office_type:string};
+export type BuildingTile = {id:string;type:string;floor:string;bay:number;side:string;name:string;manual:boolean;protected:boolean;x:number;y:number;desk_ids:number[];rotation:number;mirrored:boolean;grid?:boolean;width?:number;height?:number;room_id?:string};
+export type BuildingState = {
+    schema:number;revision:number;config:BuildingConfig;
+    floors:{id:string;name:string;bays:number;manual:boolean;hall_end?:number}[];
+    tiles:BuildingTile[];assignments:Record<string,number>;occupants:Record<string,{id:string;kind:'human'|'agent'}>;
+    foundation:{id:string;type:string;floor:string;x:number;y:number;width:number;height:number;connections:Record<string,string>}[];
+};
+export type RoomDefinition = {
+    id:string;name:string;width:number;height:number;style:string;capacity:number;
+    rotations:number[];mirror:boolean;desks:Point[];objects:{kind:string}[];
+    connections:{side:string;offset:number;width:number}[];assets:string[];behavior:string;
+};
 export type Layout = {
     version: number; name: string; width: number; height: number; tile_size: number;
     floors: {id: string; name: string; spawn: Point}[]; rooms: Room[];
-    objects: OfficeObject[]; desks: Desk[]; expansion?: unknown;
+    objects: OfficeObject[]; desks: Desk[]; expansion?: unknown;building?:BuildingState;
 };
 export type Features = {speech: boolean; reactions: boolean; calls: boolean};
 export type Settings = {
@@ -22,6 +35,7 @@ export type Settings = {
     inactivity_seconds: number; features: Features; accessories: number[];
     wardrobe?: Record<string, number[]>;
     room_channels: Record<string, Record<string, string>>;
+    building?:BuildingConfig;
 };
 export type Snapshot = {
     team_id: string; self_id: string; admin: boolean; layout: Layout; players: Player[];
@@ -56,7 +70,7 @@ declare global {
     interface Window {
         basename?: string;
         registerPlugin(id: string, plugin: unknown): void;
-        ElevatorRobotHQ?: {version?: string; createOfficeGame(host: HTMLElement, snapshot: Snapshot, handlers: GameHandlers): GameAPI};
+        ElevatorRobotHQ?: {version?: string; createOfficeGame(host: HTMLElement, snapshot: Snapshot, handlers: GameHandlers, assets: {asset(file:string):string}): GameAPI};
         WebappUtils?: {browserHistory?: {push(path: string): void}};
     }
 }

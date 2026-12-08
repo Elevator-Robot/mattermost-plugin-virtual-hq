@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/Elevator-Robot/mattermost-plugin-virtual-hq/internal/building"
 	"sync"
 	"time"
 
@@ -59,16 +60,17 @@ type Expansion struct {
 	MaxRows int   `json:"max_rows"`
 }
 type Layout struct {
-	Version   int        `json:"version"`
-	Name      string     `json:"name"`
-	Width     int        `json:"width"`
-	Height    int        `json:"height"`
-	TileSize  int        `json:"tile_size"`
-	Floors    []Floor    `json:"floors"`
-	Rooms     []Room     `json:"rooms"`
-	Objects   []Object   `json:"objects"`
-	Desks     []Desk     `json:"desks"`
-	Expansion *Expansion `json:"expansion,omitempty"`
+	Version   int             `json:"version"`
+	Name      string          `json:"name"`
+	Width     int             `json:"width"`
+	Height    int             `json:"height"`
+	TileSize  int             `json:"tile_size"`
+	Floors    []Floor         `json:"floors"`
+	Rooms     []Room          `json:"rooms"`
+	Objects   []Object        `json:"objects"`
+	Desks     []Desk          `json:"desks"`
+	Expansion *Expansion      `json:"expansion,omitempty"`
+	Building  *building.State `json:"building,omitempty"`
 }
 type Avatar struct {
 	Skin      int `json:"skin"`
@@ -92,6 +94,7 @@ type Settings struct {
 	Accessories       []int                        `json:"accessories"`
 	Wardrobe          map[string][]int             `json:"wardrobe"`
 	RoomChannels      map[string]map[string]string `json:"room_channels"`
+	Building          *building.Config             `json:"building,omitempty"`
 }
 type Player struct {
 	UserID    string  `json:"user_id"`
@@ -126,6 +129,9 @@ type Office struct {
 	seq         int64
 	dirty       bool
 	lastSent    map[string]Player
+	Building    *building.State
+	buildingRaw []byte
+	Legacy      *Layout
 }
 type ChannelLink struct {
 	ID   string `json:"id"`

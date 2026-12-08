@@ -84,7 +84,7 @@ func TestPluginProcessRPCIdentityAndPermissions(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("no roster event crossed the real Gob/RPC boundary")
 	}
-	request("/input", `{"client_id":"abcdefghijklmnop","seq":1,"dx":0,"dy":1}`)
+	request("/input", `{"client_id":"abcdefghijklmnop","seq":1,"dx":1,"dy":0}`)
 	select {
 	case <-api.eventSignal:
 	case <-time.After(5 * time.Second):

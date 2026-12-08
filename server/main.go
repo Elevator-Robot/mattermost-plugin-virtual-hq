@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/Elevator-Robot/mattermost-plugin-virtual-hq/internal/building"
 	"math"
 	"net/http"
 	"os"
@@ -45,6 +46,8 @@ func (p *Plugin) OnActivate() error {
 		return errors.New("office configuration storage unavailable")
 	}
 	p.settings = Settings{Version: 1, Enabled: true, InactivitySeconds: 300, Features: Features{true, true, true}, Accessories: []int{0, 1, 2, 3}, EligibleTeamIDs: []string{}, RoomChannels: map[string]map[string]string{}}
+	policy := building.DefaultConfig()
+	p.settings.Building = &policy
 	if len(p.settingsRaw) > 0 {
 		if err = json.Unmarshal(p.settingsRaw, &p.settings); err != nil {
 			return fmt.Errorf("invalid saved office configuration: %w", err)
@@ -134,6 +137,17 @@ func (p *Plugin) office(tid string) (*Office, error) {
 		return o, nil
 	}
 	o := &Office{TeamID: tid, Assignments: map[string]int{}, Players: map[string]*Player{}, dirty: true}
+	// Once migrated, the atomic building record is authoritative. Old recovery
+	// keys and later changes to new-office defaults cannot override it.
+	if loaded, err := p.readSavedBuilding(o); err != nil {
+		return nil, err
+	} else if loaded {
+		if err := p.refreshRoster(o); err != nil {
+			return nil, err
+		}
+		p.offices[tid] = o
+		return o, nil
+	}
 	raw, e := p.API.KVGet("desks/" + tid)
 	if e != nil {
 		return nil, errors.New("desk storage unavailable")
@@ -151,6 +165,11 @@ func (p *Plugin) office(tid string) (*Office, error) {
 		}
 	} else {
 		o.Layout = starterLayout(4)
+	}
+	if p.settings.Building != nil {
+		if err := p.loadBuilding(o); err != nil {
+			return nil, err
+		}
 	}
 	if err := p.refreshRoster(o); err != nil {
 		return nil, err
@@ -174,21 +193,23 @@ func (p *Plugin) refreshRoster(o *Office) error {
 		if len(batch) < 200 {
 			break
 		}
-		if page >= 10 {
-			return errors.New("team exceeds the supported roster size")
-		}
 	}
-	if len(users) > 48 {
+	if o.Building == nil && len(users) > 48 {
 		return errors.New("current office supports up to 48 eligible members; configure a larger layout before expansion")
 	}
 	sort.Slice(users, func(i, j int) bool { return users[i].Id < users[j].Id })
+	if o.Building != nil {
+		if err := p.provisionBuilding(o, users); err != nil {
+			return err
+		}
+	}
 	valid := map[string]bool{}
 	for _, u := range users {
 		valid[u.Id] = true
 	}
 	expanded := false
 	previousLayout := o.Layout
-	if len(users) > len(o.Layout.Desks) && o.Layout.Expansion != nil {
+	if o.Building == nil && len(users) > len(o.Layout.Desks) && o.Layout.Expansion != nil {
 		version := o.Layout.Version + 1
 		oldDesks := o.Layout.Desks
 		o.Layout = starterLayout(len(users))
@@ -209,7 +230,7 @@ func (p *Plugin) refreshRoster(o *Office) error {
 		o.Layout.Version = version
 		expanded = true
 	}
-	if o.Layout.Expansion != nil && fitStarterDeskIDs(&o.Layout, o.Assignments, valid) {
+	if o.Building == nil && o.Layout.Expansion != nil && fitStarterDeskIDs(&o.Layout, o.Assignments, valid) {
 		o.Layout.Version++
 		expanded = true
 	}
@@ -252,7 +273,7 @@ func (p *Plugin) refreshRoster(o *Office) error {
 	}
 	raw, _ := json.Marshal(assignments)
 	old, _ := json.Marshal(o.Assignments)
-	if string(raw) != string(old) {
+	if o.Building == nil && string(raw) != string(old) {
 		if e := p.API.KVSet("desks/"+o.TeamID, raw); e != nil {
 			return errors.New("could not persist desk assignments")
 		}
@@ -267,6 +288,10 @@ func (p *Plugin) refreshRoster(o *Office) error {
 	for _, u := range users {
 		if q := o.Players[u.Id]; q != nil {
 			q.Name, q.Username = u.GetDisplayName(nameFormat), u.Username
+			if q.DeskID != assignments[u.Id] {
+				q.DeskID = assignments[u.Id]
+				returnToDesk(o, q)
+			}
 			continue
 		}
 		d := deskFor(o, assignments[u.Id])
@@ -377,7 +402,11 @@ func (p *Plugin) ServeHTTP(_ *plugin.Context, w http.ResponseWriter, r *http.Req
 		fail(w, 405, "method not allowed")
 		return
 	}
-	if parts[3] == "layout" || parts[3] == "desks" {
+	if parts[3] == "room-channels" {
+		p.roomChannels(w, r, uid, o)
+		return
+	}
+	if parts[3] == "layout" || parts[3] == "desks" || parts[3] == "building" {
 		p.adminOffice(w, r, uid, o, parts[3])
 		return
 	}

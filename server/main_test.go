@@ -79,17 +79,17 @@ func (a *fakeAPI) HasPermissionToTeam(uid, tid string, _ *model.Permission) bool
 	return a.members[tid+"/"+uid]
 }
 func (a *fakeAPI) HasPermissionTo(uid string, _ *model.Permission) bool { return uid == a.adminID }
-func (a *fakeAPI) GetUsersInTeam(tid string, page, _ int) ([]*model.User, *model.AppError) {
+func (a *fakeAPI) GetUsersInTeam(tid string, page, perPage int) ([]*model.User, *model.AppError) {
 	out := []*model.User{}
-	if page > 0 {
-		return out, nil
-	}
 	for uid, u := range a.users {
 		if a.members[tid+"/"+uid] {
 			out = append(out, u)
 		}
 	}
-	return out, nil
+	slices.SortFunc(out, func(a, b *model.User) int { return strings.Compare(a.Id, b.Id) })
+	start := min(page*perPage, len(out))
+	end := min(start+perPage, len(out))
+	return out[start:end], nil
 }
 func (a *fakeAPI) KVGet(key string) ([]byte, *model.AppError) {
 	a.mu.Lock()
@@ -132,6 +132,17 @@ func (a *fakeAPI) GetChannel(id string) (*model.Channel, *model.AppError) {
 		return c, nil
 	}
 	return nil, denied()
+}
+func (a *fakeAPI) GetChannelsForTeamForUser(tid, uid string, includeDeleted bool) ([]*model.Channel, *model.AppError) {
+	out := []*model.Channel{}
+	for _, c := range a.channels {
+		if c.TeamId == tid && (includeDeleted || c.DeleteAt == 0) {
+			if _, e := a.GetChannelMember(c.Id, uid); e == nil {
+				out = append(out, c)
+			}
+		}
+	}
+	return out, nil
 }
 func (a *fakeAPI) GetChannelMember(id, uid string) (*model.ChannelMember, *model.AppError) {
 	if uid != a.adminID {

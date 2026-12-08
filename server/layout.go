@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"math"
 	"sort"
+
+	"github.com/Elevator-Robot/mattermost-plugin-virtual-hq/internal/geometry"
 )
 
 //go:embed default-office.json
@@ -16,6 +18,7 @@ var objectKinds = map[string]bool{
 	"robot": true, "table": true, "whiteboard": true, "sofa": true, "coffee": true,
 	"coffee_table": true, "rug": true, "project_table": true, "board": true,
 	"shelf": true, "arcade": true, "plant": true, "window": true, "lamp": true,
+	"void": true,
 }
 
 func starterLayout(count int) Layout {
@@ -85,7 +88,13 @@ func (l Layout) colliders(floor string) []Object {
 			continue
 		}
 		for y := r.Y; y < r.Y+r.H; y++ {
-			out = append(out, Object{X: float64(r.X), Y: float64(y), W: 1, H: 1, Solid: true}, Object{X: float64(r.X + r.W - 1), Y: float64(y), W: 1, H: 1, Solid: true})
+			inDoor := y >= r.Y+r.H/2-1 && y <= r.Y+r.H/2+1
+			if r.Door != "left" || !inDoor {
+				out = append(out, Object{X: float64(r.X), Y: float64(y), W: 1, H: 1, Solid: true})
+			}
+			if r.Door != "right" || !inDoor {
+				out = append(out, Object{X: float64(r.X + r.W - 1), Y: float64(y), W: 1, H: 1, Solid: true})
+			}
 		}
 		for x := r.X + 1; x < r.X+r.W-1; x++ {
 			center := r.X + r.W/2
@@ -99,15 +108,15 @@ func (l Layout) colliders(floor string) []Object {
 	}
 	for _, o := range l.Objects {
 		if o.Floor == floor && o.Solid {
-			if o.BlockH > 0 {
-				o.H = o.BlockH
-			}
+			r := geometry.Furniture(o.Kind, o.X, o.Y, o.W, o.H, o.BlockH)
+			o.X, o.Y, o.W, o.H = r.X, r.Y, r.W, r.H
 			out = append(out, o)
 		}
 	}
 	for _, d := range l.Desks {
 		if d.Floor == floor {
-			out = append(out, Object{X: float64(d.X), Y: float64(d.Y), W: 3, H: 2, Solid: true})
+			r := geometry.Furniture("desk", float64(d.X), float64(d.Y), 3, 2, 0)
+			out = append(out, Object{X: r.X, Y: r.Y, W: r.W, H: r.H, Solid: true})
 		}
 	}
 	return out
@@ -122,7 +131,19 @@ func walkableWithBlocks(l Layout, blocks []Object, x, y float64) bool {
 		return false
 	}
 	for _, o := range blocks {
-		if x+0.21 > o.X && x-0.21 < o.X+o.W && y+0.21 > o.Y && y-0.21 < o.Y+o.H {
+		if geometry.Overlaps(geometry.Rect{X: o.X, Y: o.Y, W: o.W, H: o.H}, x, y, 0.21) {
+			return false
+		}
+	}
+	return true
+}
+
+func staticStepClear(l Layout, blocks []Object, from, to Point) bool {
+	if !walkableWithBlocks(l, blocks, to.X, to.Y) {
+		return false
+	}
+	for _, o := range blocks {
+		if geometry.SweptOverlaps(geometry.Rect{X: o.X, Y: o.Y, W: o.W, H: o.H}, from.X, from.Y, to.X, to.Y, 0.21) {
 			return false
 		}
 	}
@@ -145,7 +166,7 @@ func findPathChecking(l Layout, floor string, start, goal Point, extra func(Poin
 	}
 	startID, goalID := sy*l.Width+sx, gy*l.Width+gx
 	if startID == goalID {
-		if extra != nil && !extra(start, goal) {
+		if !staticStepClear(l, blocks, start, goal) || (extra != nil && !extra(start, goal)) {
 			return nil
 		}
 		return []Point{goal}
@@ -165,7 +186,7 @@ func findPathChecking(l Layout, floor string, start, goal Point, extra func(Poin
 				route[i], route[j] = route[j], route[i]
 			}
 			center := Point{float64(sx) + 0.5, float64(sy) + 0.5}
-			if math.Hypot(start.X-center.X, start.Y-center.Y) > 0.05 && clear(center.X, center.Y) {
+			if math.Hypot(start.X-center.X, start.Y-center.Y) > 0.05 && clear(center.X, center.Y) && staticStepClear(l, blocks, start, center) {
 				route = append([]Point{center}, route...)
 			}
 			return route
@@ -187,7 +208,7 @@ func findPathChecking(l Layout, floor string, start, goal Point, extra func(Poin
 			if next == goalID {
 				to = goal
 			}
-			if extra != nil && !extra(from, to) {
+			if !staticStepClear(l, blocks, from, to) || (extra != nil && !extra(from, to)) {
 				continue
 			}
 			previous[next] = id
@@ -198,7 +219,15 @@ func findPathChecking(l Layout, floor string, start, goal Point, extra func(Poin
 }
 
 func validateLayout(l Layout) error {
-	if l.Width < 16 || l.Width > 128 || l.Height < 16 || l.Height > 128 || l.TileSize != 32 || len(l.Floors) < 1 || len(l.Floors) > 8 || len(l.Rooms) > 40 || len(l.Objects) > 500 || len(l.Desks) < 1 || len(l.Desks) > 200 || len(l.Name) > 120 {
+	if l.Building != nil {
+		if err := l.Building.Validate(); err != nil {
+			return fmt.Errorf("invalid building contract: %w", err)
+		}
+	}
+	if l.Width < 16 || l.Width > 128 || l.Height < 16 || l.Height > 128 || l.TileSize != 32 || len(l.Floors) < 1 || len(l.Name) > 120 {
+		return fmt.Errorf("layout dimensions must be 16–128 tiles with 32px artwork and at least one floor")
+	}
+	if l.Building == nil && (len(l.Floors) > 8 || len(l.Rooms) > 40 || len(l.Objects) > 500 || len(l.Desks) < 1 || len(l.Desks) > 200) {
 		return fmt.Errorf("layout limits: 16–128 tiles, 32px tiles, 1–8 floors, 1–200 desks, at most 40 rooms and 500 objects")
 	}
 	floors := map[string]bool{}
@@ -210,7 +239,7 @@ func validateLayout(l Layout) error {
 	}
 	rooms := map[string]bool{}
 	for _, r := range l.Rooms {
-		if !slug(r.ID) || rooms[r.ID] || !floors[r.Floor] || r.X < 0 || r.Y < 0 || r.W < 5 || r.H < 5 || r.X+r.W > l.Width || r.Y+r.H > l.Height || len(r.Name) > 80 || (r.Style != "oak" && r.Style != "tile" && r.Style != "slate" && r.Style != "carpet") || (r.Door != "top" && r.Door != "bottom") {
+		if !slug(r.ID) || rooms[r.ID] || !floors[r.Floor] || r.X < 0 || r.Y < 0 || r.W < 5 || r.H < 5 || r.X+r.W > l.Width || r.Y+r.H > l.Height || len(r.Name) > 80 || (r.Style != "oak" && r.Style != "tile" && r.Style != "slate" && r.Style != "carpet") || (r.Door != "top" && r.Door != "bottom" && r.Door != "left" && r.Door != "right") {
 			return fmt.Errorf("invalid room %q", r.ID)
 		}
 		rooms[r.ID] = true
@@ -218,7 +247,7 @@ func validateLayout(l Layout) error {
 	objects := map[string]bool{}
 	for _, o := range l.Objects {
 		rect := finiteRect(o.X, o.Y, o.W, o.H, l)
-		if o.Kind == "window" && !o.Solid {
+		if (o.Kind == "window" && !o.Solid) || (l.Building != nil && o.Kind == "void") {
 			rect = o.X >= 0 && o.Y >= 0 && o.W > 0 && o.H > 0 && o.X+o.W <= float64(l.Width) && o.Y+o.H <= float64(l.Height)
 		}
 		if !slug(o.ID) || objects[o.ID] || !objectKinds[o.Kind] || !floors[o.Floor] || !rect || o.BlockH < 0 || o.BlockH > o.H || len(o.Label) > 120 || (o.Room != "" && !rooms[o.Room]) {
@@ -240,8 +269,25 @@ func validateLayout(l Layout) error {
 		if !walkable(l, f.ID, f.Spawn.X, f.Spawn.Y) {
 			return fmt.Errorf("floor %s needs a walkable spawn", f.ID)
 		}
+		// One reachability flood per floor rather than a fresh BFS for each desk.
+		blocks := l.colliders(f.ID)
+		start := int(f.Spawn.Y)*l.Width + int(f.Spawn.X)
+		queue := []int{start}
+		seen := map[int]bool{start: true}
+		for head := 0; head < len(queue); head++ {
+			id := queue[head]
+			x, y := id%l.Width, id/l.Width
+			for _, step := range [][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}} {
+				nx, ny := x+step[0], y+step[1]
+				key := ny*l.Width + nx
+				if nx >= 0 && nx < l.Width && ny >= 0 && ny < l.Height && !seen[key] && walkableWithBlocks(l, blocks, float64(nx)+0.5, float64(ny)+0.5) {
+					seen[key] = true
+					queue = append(queue, key)
+				}
+			}
+		}
 		for _, d := range l.Desks {
-			if d.Floor == f.ID && len(findPath(l, f.ID, f.Spawn, d.Seat)) == 0 {
+			if d.Floor == f.ID && !seen[int(d.Seat.Y)*l.Width+int(d.Seat.X)] {
 				return fmt.Errorf("desk %d is unreachable", d.ID)
 			}
 		}

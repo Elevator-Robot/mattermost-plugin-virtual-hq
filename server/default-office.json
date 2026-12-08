@@ -26,7 +26,7 @@
     {"id": "coffee-table", "kind": "coffee_table", "label": "Coffee table", "floor": "hq", "x": 24, "y": 6.75, "w": 2, "h": 0.75, "solid": true, "room": "break"},
     {"id": "break-rug", "kind": "rug", "label": "", "floor": "hq", "x": 19, "y": 6.5, "w": 6, "h": 2.5, "solid": false},
     {"id": "work-rug", "kind": "rug", "label": "", "floor": "hq", "x": 3.5, "y": 16.25, "w": 10, "h": 2, "solid": false},
-    {"id": "project-table", "kind": "project_table", "label": "Project workspace · open channel", "floor": "hq", "x": 20, "y": 16, "w": 4, "h": 2, "solid": true, "room": "project"},
+    {"id": "project-table", "kind": "project_table", "label": "Project workspace", "floor": "hq", "x": 20, "y": 16, "w": 4, "h": 2, "solid": true, "room": "project"},
     {"id": "project-board", "kind": "board", "label": "Ideas worth sharing", "floor": "hq", "x": 18, "y": 13, "w": 3, "h": 1, "solid": true, "room": "project"},
     {"id": "project-shelf", "kind": "shelf", "label": "The good ideas shelf", "floor": "hq", "x": 22, "y": 21, "w": 2, "h": 1.25, "solid": true},
     {"id": "arcade", "kind": "arcade", "label": "Ship it! · a tiny celebration", "floor": "hq", "x": 19, "y": 20.5, "w": 1.25, "h": 1.75, "solid": true, "room": "project"},

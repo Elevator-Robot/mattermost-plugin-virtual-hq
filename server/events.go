@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"slices"
 
 	"github.com/mattermost/mattermost/server/public/model"
 )
@@ -29,4 +30,19 @@ func (p *Plugin) publish(event string, data map[string]any, scope *model.Websock
 		return
 	}
 	p.API.PublishWebSocketEvent(event, wire, scope)
+}
+
+func (p *Plugin) reconcileMembership(tid string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if !p.master || !p.settings.Enabled || !slices.Contains(p.settings.EligibleTeamIDs, tid) {
+		return
+	}
+	o, err := p.office(tid)
+	if err == nil {
+		err = p.refreshRoster(o)
+	}
+	if err != nil {
+		p.API.LogWarn("Office membership reconciliation deferred", "team_id", tid, "error", err.Error())
+	}
 }

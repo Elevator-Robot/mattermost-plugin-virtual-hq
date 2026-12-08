@@ -1,4 +1,5 @@
 import type {Layout, OfficeObject, Player, Point, Selection, Snapshot} from './types';
+import {footOverlaps,furnitureFootprint,sweptFootOverlaps} from './collision';
 export const SPEED = 3.6;
 export const PLAYER_SEPARATION = 0.56;
 export function playerStepClear(players: Player[], self: Player, from: Point, to: Point): boolean {
@@ -19,13 +20,31 @@ export const STATUS: Record<string, string> = {online: '#84d6aa', away: '#e7bd6f
 export const HAIR_NAMES = ['Cropped', 'Curly', 'Long', 'Swept'];
 export const ACCESSORY_NAMES = ['None', 'Glasses', 'Headphones', 'Cap'];
 
-export function walls(l: Layout, floor: string): OfficeObject[] {
+export type FloorBounds={x:number;y:number;width:number;height:number};
+export function spineEnd(l:Layout,floor:string):number {
+    const f=l.building?.floors.find(f=>f.id===floor);
+    return f?.hall_end??7+(f?.bays||1)*9;
+}
+export function floorBounds(l:Layout,floor:string):FloorBounds {
+    const modular=l.building?.floors.find(f=>f.id===floor);
+    const rooms=l.rooms.filter(r=>r.floor===floor);
+    if(!modular || !rooms.length)return {x:0,y:0,width:l.width,height:l.height};
+    const x=Math.min(13,...rooms.map(r=>r.x));
+    const right=Math.max(19,...rooms.map(r=>r.x+r.w));
+    return {x,y:0,width:right-x,height:spineEnd(l,floor)+1};
+}
+
+export function walls(l: Layout, floor: string, bounds:FloorBounds={x:0,y:0,width:l.width,height:l.height}): OfficeObject[] {
     const result: OfficeObject[] = [];
     const add = (x: number, y: number, w = 1, h = 1) => result.push({id: `wall-${x}-${y}`, kind: 'wall', label: '', floor, x, y, w, h, solid: true});
-    add(0, 0, l.width); add(0, l.height - 1, l.width);
-    add(0, 1, 1, l.height - 2); add(l.width - 1, 1, 1, l.height - 2);
+    add(bounds.x,bounds.y,bounds.width);add(bounds.x,bounds.y+bounds.height-1,bounds.width);
+    add(bounds.x,bounds.y+1,1,bounds.height-2);add(bounds.x+bounds.width-1,bounds.y+1,1,bounds.height-2);
     for (const r of l.rooms.filter((r) => r.floor === floor)) {
-        for (let y = r.y; y < r.y + r.h; y++) {add(r.x, y); add(r.x + r.w - 1, y);}
+        for (let y = r.y; y < r.y + r.h; y++) {
+            const inDoor=Math.abs(y-r.y-Math.floor(r.h/2))<=1;
+            if(r.door!=='left'||!inDoor)add(r.x,y);
+            if(r.door!=='right'||!inDoor)add(r.x+r.w-1,y);
+        }
         for (let x = r.x + 1; x < r.x + r.w - 1; x++) {
             const inDoor = Math.abs(x - r.x - Math.floor(r.w / 2)) <= 1;
             if (r.door !== 'top' || !inDoor) add(x, r.y);
@@ -37,10 +56,28 @@ export function walls(l: Layout, floor: string): OfficeObject[] {
 export function gridWall(o: OfficeObject): boolean {
     return o.kind === 'wall' && o.solid && [o.x,o.y,o.w,o.h].every(Number.isInteger);
 }
-export function wallTiles(l: Layout, floor: string): {x: number; y: number; mask: number}[] {
+export function wallTiles(l: Layout, floor: string,bounds?:FloorBounds): {x: number; y: number; mask: number}[] {
     const cells = new Map<string, {x: number; y: number}>();
-    for (const r of [...walls(l,floor), ...l.objects.filter(o => o.floor===floor && gridWall(o))]) {
+    const modular=l.building?.floors.find(f=>f.id===floor);
+    // Solid unbuilt space is not an empty room. Do not draw a rectangular
+    // building-wide frame around it; outline the actual room blocks instead.
+    const architecture=walls(l,floor,bounds);
+    for (const r of [...(modular?architecture.slice(4):architecture), ...l.objects.filter(o => o.floor===floor && gridWall(o))]) {
         for (let y=r.y; y<r.y+r.h; y++) for (let x=r.x; x<r.x+r.w; x++) cells.set(`${x},${y}`,{x,y});
+    }
+    if(modular) {
+        const end=spineEnd(l,floor);
+        // Unused hallway connections still have a wall, never an open edge
+        // into the solid/unbuilt bay. Existing room doorways remain untouched.
+        for(let y=7;y<=end;y++)for(const x of [13,18]) {
+            if(!l.rooms.some(r=>r.floor===floor && x>=r.x && x<r.x+r.w && y>=r.y && y<r.y+r.h)) {
+                cells.set(`${x},${y}`,{x,y});
+            }
+        }
+        for(let x=13;x<=18;x++){
+            const y=end;
+            cells.set(`${x},${y}`,{x,y});
+        }
     }
     const has = (x: number,y: number) => cells.has(`${x},${y}`);
     return [...cells.values()].map(({x,y}) => {
@@ -56,13 +93,13 @@ export function wallTiles(l: Layout, floor: string): {x: number; y: number; mask
 export function colliders(l: Layout, floor: string): OfficeObject[] {
     return [
         ...walls(l, floor),
-        ...l.objects.filter((o) => o.floor === floor && o.solid).map((o) => ({...o, h: o.block_h || o.h})),
-        ...l.desks.filter((d) => d.floor === floor).map((d): OfficeObject => ({id: `desk-${d.id}`, kind: 'desk', label: '', floor, x: d.x, y: d.y, w: 3, h: 2, solid: true})),
+        ...l.objects.filter((o) => o.floor === floor && o.solid).map(furnitureFootprint),
+        ...l.desks.filter((d) => d.floor === floor).map((d): OfficeObject => furnitureFootprint({id: `desk-${d.id}`, kind: 'desk', label: '', floor, x: d.x, y: d.y, w: 3, h: 2, solid: true})),
     ];
 }
 export function canWalk(l: Layout, blocks: OfficeObject[], x: number, y: number): boolean {
     return Number.isFinite(x) && Number.isFinite(y) && x >= 1.22 && y >= 1.22 && x <= l.width - 1.22 && y <= l.height - 1.22 &&
-        !blocks.some((o) => x + 0.21 > o.x && x - 0.21 < o.x + o.w && y + 0.21 > o.y && y - 0.21 < o.y + o.h);
+        !blocks.some((o) => footOverlaps(o,x,y));
 }
 export function direction(dx: number, dy: number): number {
     return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 2 : 1) : (dy < 0 ? 3 : 0);
@@ -75,7 +112,8 @@ export function interactionTarget(state: Snapshot, selection: Selection): {floor
     }
     if(selection.kind==='room') {
         const r=l.rooms.find(r=>r.id===selection.id);
-        return r && {floor:r.floor,x:r.x+Math.floor(r.w/2)+0.5,y:r.door==='top'?r.y+0.5:r.y+r.h-0.5,w:0,h:0};
+        return r && {floor:r.floor,x:r.door==='left'?r.x+0.5:r.door==='right'?r.x+r.w-0.5:r.x+Math.floor(r.w/2)+0.5,
+            y:['left','right'].includes(r.door)?r.y+Math.floor(r.h/2)+0.5:r.door==='top'?r.y+0.5:r.y+r.h-0.5,w:0,h:0};
     }
     const object=l.objects.find(o=>o.id===selection.id);
     if(object) return object;
@@ -84,6 +122,27 @@ export function interactionTarget(state: Snapshot, selection: Selection): {floor
 }
 export function targetDistance(p: Point, target: Point & {w:number;h:number}): number {
     return Math.hypot(Math.max(target.x-p.x,0,p.x-target.x-target.w),Math.max(target.y-p.y,0,p.y-target.y-target.h));
+}
+// All canvas-clickable target categories share this keyboard selection path.
+// Self is last so standing beside a colleague does not always select yourself.
+// Repeated E cycles the complete nearby set, including self and overlapping
+// desk/chair targets. Nothing here depends on the Mattermost host or DOM.
+export function keyboardTargets(state: Snapshot): Selection[] {
+    const self=state.players.find(p=>p.user_id===state.self_id);
+    if(!self) return [];
+    const targets: Selection[]=[
+        ...state.players.map(p=>({kind:'player' as const,id:p.user_id})),
+        ...state.layout.rooms.map(r=>({kind:'room' as const,id:r.id})),
+        ...state.layout.objects.filter(o=>o.label || o.seat).map(o=>({kind:'object' as const,id:o.id})),
+        ...state.layout.desks.flatMap(d=>[{kind:'object' as const,id:`desk-${d.id}`},{kind:'object' as const,id:`chair-${d.id}`}]),
+    ];
+    return targets.map(selection=>({selection,target:interactionTarget(state,selection)}))
+        .filter(({target})=>target && target.floor===self.floor && targetDistance(self,target)<=4)
+        .sort((a,b)=>{
+            const own=(s:Selection)=>s.kind==='player' && s.id===state.self_id?1:0;
+            return own(a.selection)-own(b.selection) || targetDistance(self,a.target!)-targetDistance(self,b.target!) ||
+                `${a.selection.kind}:${a.selection.id}`.localeCompare(`${b.selection.kind}:${b.selection.id}`);
+        }).map(({selection})=>selection);
 }
 // Choose an adjacent, reachable tile rather than walking into solid furniture.
 // The server remains authoritative for the actual path and movement.
@@ -99,13 +158,11 @@ export function approachPoint(state: Snapshot, selection: Selection): Point | un
         for(const [dx,dy] of [[0,1],[-1,0],[1,0],[0,-1]]) {
             const x=cell.x+dx,y=cell.y+dy,key=`${x},${y}`;
             const next={x:x+0.5,y:y+0.5};
-            if(!seen.has(key) && canWalk(l,blocks,next.x,next.y) && playerStepClear(state.players,self,i===0?self:point,next)) {
+            if(!seen.has(key) && canWalk(l,blocks,next.x,next.y) &&
+                !blocks.some(o=>sweptFootOverlaps(o,i===0?self:point,next)) &&
+                playerStepClear(state.players,self,i===0?self:point,next)) {
                 seen.add(key);queue.push({x,y});
             }
         }
     }
-}
-export function csrfHeaders(): Record<string, string> {
-    const value = typeof document === 'undefined' ? '' : document.cookie.split('; ').find((s) => s.startsWith('MMCSRF='))?.slice(7) || '';
-    return {'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest', ...(value ? {'X-CSRF-Token': decodeURIComponent(value)} : {})};
 }

@@ -1,0 +1,17 @@
+{
+  "desk": {"width":96,"height":64,"footprint":{"x":4,"y":10,"w":88,"h":53}},
+  "table": {"width":224,"height":96,"footprint":{"x":1,"y":6,"w":222,"h":84}},
+  "project_table": {"width":256,"height":96,"footprint":{"x":1,"y":5,"w":254,"h":88}},
+  "coffee_table": {"width":96,"height":32,"footprint":{"x":3,"y":2,"w":90,"h":30}},
+  "coffee": {"width":128,"height":80,"footprint":{"x":0,"y":33,"w":128,"h":44}},
+  "reception": {"width":192,"height":64,"footprint":{"x":2,"y":12,"w":188,"h":48}},
+  "plant": {"width":32,"height":64,"footprint":{"x":7,"y":41,"w":22,"h":18}},
+  "lamp": {"width":32,"height":80,"footprint":{"x":4,"y":65,"w":26,"h":13}},
+  "sofa": {"width":160,"height":64,"footprint":{"x":0,"y":35,"w":160,"h":21}},
+  "shelf": {"width":96,"height":80,"footprint":{"x":0,"y":37,"w":96,"h":43}},
+  "arcade": {"width":64,"height":80,"footprint":{"x":1,"y":52,"w":62,"h":23}},
+  "robot": {"width":32,"height":64,"footprint":{"x":6,"y":39,"w":21,"h":21}},
+  "elevator": {"width":128,"height":80,"footprint":{"x":0,"y":48,"w":128,"h":30}},
+  "whiteboard": {"width":160,"height":40,"footprint":{"x":0,"y":30,"w":160,"h":7}},
+  "board": {"width":160,"height":64,"footprint":{"x":0,"y":54,"w":160,"h":7}}
+}

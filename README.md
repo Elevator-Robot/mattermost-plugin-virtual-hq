@@ -31,7 +31,8 @@ The large embedded office leaves normal Mattermost functionality untouched when
 closed. **Exit office** returns to the conversation you were viewing.
 
 - WASD / arrows when the canvas is focused; click/tap empty floor to pathfind.
-- Click a person or object; **E** selects the nearest interactive object.
+- Click a person, room, desk/chair or object; **E** cycles nearby interactive
+  targets, including colleagues. Arrows and Enter choose wheel actions.
 - Scroll / ± to zoom; middle/right drag or Space + drag to pan.
 - The camera starts at 2.4× zoom and follows your character.
 - **◎** resumes player follow; **Office Map** fits the whole floor.
@@ -48,8 +49,17 @@ See [operations](docs/OPERATIONS.md), [architecture](docs/ARCHITECTURE.md),
 
 ## Features
 
-- A branded reception, engineering desks, boardroom, idea garage, recharge lounge,
-  plants, city-view windows, library, coffee station, elevator, and tiny arcade.
+- Modular reception/elevator and central hallway on every new floor, with private,
+  shared/open offices, meeting rooms, breakrooms, and customizable empty rooms.
+- Automatic team-member onboarding/offboarding, hallway/floor growth, safe empty
+  generated-room cleanup, and preserved manual rooms and workstation ownership.
+- Administrator blueprint building mode, placement previews, naming, room
+  replacement, hallway/floor expansion and workstation assignment.
+- Whole-room grid selection, drag-and-drop, rotation and resizing; explicit office
+  desk counts and content-sized footprints. See [room editing](docs/ROOM_EDITING.md).
+- Automatically fitted hallway spine and visual room placement spots, one oak
+  flooring style, and clean room labels without the scene-caption overlay.
+- Explicit searchable [room chat links](docs/ROOM_CHAT.md); rooms start unlinked.
 - Persistent, automatic, unique desks for active non-bot, non-guest team members.
 - Six skin tones, four hairstyles, six hair colors, three clothing styles,
   eight clothing colors, glasses, headphones, and caps.
@@ -61,7 +71,9 @@ See [operations](docs/OPERATIONS.md), [architecture](docs/ARCHITECTURE.md),
   temporary waves/emoji, and six-second non-persistent office speech.
 - Channel-associated rooms only reveal links to authorized channel members.
 - System-admin-only eligibility, inactivity, interactions, wardrobe, room links,
-  persistent desk swaps, and validated JSON layout editing/export.
+  persistent desk swaps, expansion rules, and legacy JSON layout editing/export.
+
+See [modular office architecture, migration, configuration and limits](docs/MODULAR_OFFICE.md).
 
 ## Build
 
@@ -98,11 +110,18 @@ After `make setup`, `npm run assets`, and `npm run build`:
 npm run preview
 ```
 
-Open **http://127.0.0.1:8463**. The preview uses the real plugin frontend/artwork
-with synthetic teammates and an in-memory movement/customization sandbox.
+Open **http://127.0.0.1:8463**. The preview uses the real plugin frontend,
+modular generation, administrator building commands, movement, and in-memory KV
+with synthetic teammates. **Demo employees** selects 1, 4, 5, 20, 50, 100 or 500
+employees to test automatic room/hallway/floor growth and offboarding.
+**Building mode** allows normal placement/customization. **Restart office**
+reloads the authority from its retained in-memory KV to test layout persistence.
 Nothing connects to production Mattermost or persists after stopping the process.
-Native DMs, Calls, administration, and real multiplayer are not connected.
-It is a visual development preview, not a replacement Mattermost server.
+Native DMs, Calls, and independent real-user sessions are not connected.
+The host is test-only code, never included in the production plugin binary.
+On the recorded workstation, run:
+`mise exec go@1.26.4 -- env GOTOOLCHAIN=go1.26.11 npm run preview`.
+The older static Node sandbox remains available as `npm run preview:legacy`.
 The listener is loopback-only; set `PREVIEW_PORT` to choose another local port.
 Stop it with Ctrl+C.
 
@@ -110,11 +129,11 @@ Stop it with Ctrl+C.
 
 Target: Mattermost **11.7+**, single application node, web and desktop clients.
 Native Mattermost mobile clients do not execute webapp plugins; mobile browsers
-are supported. The starter office is **28×24 tiles with four desks**, burgundy
-carpets, and nearby shared spaces. It adds desks only as membership needs them,
-in two-column rows up to **48 eligible members**.
-Custom layouts support 1–8 floors and up to 200 desks, but the
-current bounded roster remains 48 pending load/visibility testing at larger sizes.
+are supported. Modular floors default to **32 workstations and 6 hallway bays**;
+the building grows additional floors without a hardcoded total employee limit.
+Synthetic organizations up to **500 employees** are covered by tests, not a
+certification of 500 concurrent production clients. Custom static offices migrate
+as preserved legacy wings; standard offices migrate with existing desk IDs.
 Guests and bots are deliberately excluded to avoid exposing a team-wide roster
 to restricted guest accounts. No attendance reports, location histories,
 productivity scores, recordings, or microphone/camera auto-activation.
@@ -122,5 +141,5 @@ productivity scores, recordings, or microphone/camera auto-activation.
 Calls use the installed plugin's explicit channel/DM flow. They may be unavailable
 under Calls test mode or channel policy; entering a conference room never starts
 one. Cross-floor automatic return goes through the home floor's elevator spawn.
-The default has exactly one floor. The accessible profile card uses Mattermost
+New offices begin on one floor and grow as needed. The accessible profile card uses Mattermost
 identity; native profile editing remains in Mattermost.
