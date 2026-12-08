@@ -57,6 +57,9 @@ See [operations](docs/OPERATIONS.md), [architecture](docs/ARCHITECTURE.md),
   replacement, hallway/floor expansion and workstation assignment.
 - Whole-room grid selection, drag-and-drop, rotation and resizing; explicit office
   desk counts and content-sized footprints. See [room editing](docs/ROOM_EDITING.md).
+- Automatically fitted hallway spine and visual room placement spots, one oak
+  flooring style, and clean room labels without the scene-caption overlay.
+- Explicit searchable [room chat links](docs/ROOM_CHAT.md); rooms start unlinked.
 - Persistent, automatic, unique desks for active non-bot, non-guest team members.
 - Six skin tones, four hairstyles, six hair colors, three clothing styles,
   eight clothing colors, glasses, headphones, and caps.

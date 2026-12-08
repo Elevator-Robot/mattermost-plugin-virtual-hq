@@ -8,8 +8,9 @@ import {ActionWheel, type WheelItem} from './wheel';
 import {BuildingMode} from './building';
 import {OfficeMenu,type OfficeMenuItem} from './office-menu';
 import {RoomChat} from './room-chat';
+import {RoomChannelLinker,RoomChannelManager} from './room-channels';
 
-type Panel = 'welcome' | 'people' | 'customize' | 'map' | 'settings' | 'help' | 'profile' | 'room' | 'admin' | 'building';
+type Panel = 'welcome' | 'people' | 'customize' | 'map' | 'settings' | 'help' | 'profile' | 'room' | 'admin' | 'building' | 'channels';
 const OPEN = 'erhq-open';
 const WARDROBE: Record<string, {label: string; choices: string[]}> = {
     skin:{label:'Skin tones',choices:SKINS.map((_,i)=>`Tone ${i+1}`)},
@@ -69,7 +70,7 @@ function Customizer({data, saved, report}: {data: Snapshot; saved(a: Avatar): vo
         <button className="erhq-primary" disabled={busy}>{busy ? 'Saving…' : 'Save character'}</button>
     </form>;
 }
-function Admin({data, teamID, report, refresh}: {data?: Snapshot; teamID: string; report(s: string): void; refresh(): void}) {
+function Admin({data, teamID, report, refresh,manageChannels}: {data?: Snapshot; teamID: string; report(s: string): void; refresh(): void;manageChannels():void}) {
     const [settings, setSettings] = useState<Settings>();
     const [teams, setTeams] = useState<{id: string; name: string}[]>([]);
     const [master, setMaster] = useState(true);
@@ -102,15 +103,9 @@ function Admin({data, teamID, report, refresh}: {data?: Snapshot; teamID: string
                 const selected=settings.wardrobe?.[key] || category.choices.map((_,i)=>i);
                 return <fieldset key={key}><legend>{category.label}</legend>{category.choices.map((name,i) => <label className="erhq-check" key={name}><input type="checkbox" checked={selected.includes(i)} disabled={selected.length===1 && selected.includes(i)} onChange={(e) => setSettings({...settings,wardrobe:{...settings.wardrobe,[key]:e.target.checked?[...selected,i]:selected.filter((v)=>v!==i)}})}/>{name}</label>)}</fieldset>;
             })}</details>
-            <fieldset><legend>Room channels · current team</legend><p className="erhq-note">Paste channel IDs from Mattermost. Only members see an associated channel; private channel names are never broadcast.</p>
-                {(data?.layout.rooms || []).map((room) => <label key={room.id}>{room.id === 'reception' ? 'Reception / announcements' : room.name}<input placeholder="Channel ID (optional)" maxLength={26} value={settings.room_channels[teamID]?.[room.id] || ''} onChange={(e) => {
-                    const links = {...settings.room_channels[teamID]};
-                    if (e.target.value.trim()) links[room.id] = e.target.value.trim(); else delete links[room.id];
-                    setSettings({...settings, room_channels: {...settings.room_channels, [teamID]: links}});
-                }}/></label>)}
-            </fieldset>
             <button className="erhq-primary" disabled={busy}>Save office settings</button>
         </form>
+        {data&&<button type="button" onClick={manageChannels}>Manage room chat links</button>}
         {data?.layout.building && <p className="erhq-note">Use Building mode in the toolbar for versioned placement, naming, expansion rules, and workstation assignments. Advanced static-layout replacement is disabled for modular offices.</p>}
         {data && !data.layout.building && <><details><summary>Assign or swap a desk</summary>
             <label>Employee<select value={deskUser} onChange={(e) => setDeskUser(e.target.value)}>{data.players.map((p) => <option key={p.user_id} value={p.user_id}>{p.name} · desk {p.desk_id}</option>)}</select></label>
@@ -332,7 +327,8 @@ function Office({teamID, teamName, teamSlug, exit}: {teamID: string; teamName: s
         return <><span className="erhq-eyebrow">A PLACE FOR GOOD IDEAS</span><h3>{room?.name || 'Office area'}</h3>
             <p>{occupants.length ? `${occupants.length} character${occupants.length===1?'':'s'} here` : 'Room available'} · virtual occupancy only</p>
             {occupants.map((p) => <button className="erhq-person" key={p.user_id} onClick={() => select({kind:'player',id:p.user_id})}><span style={{background:STATUS[p.status]}} className="erhq-status-dot"/>{p.name}</button>)}
-            {!data?.channels[id] && <p className="erhq-note">No channel available to you for this area. An administrator can associate one; normal membership still applies.</p>}
+            {!data?.channels[id] && <p className="erhq-note">No chat channel is available here. Rooms start unlinked; administrators can choose a channel explicitly. Normal membership still applies.</p>}
+            {room&&<RoomChannelLinker key={room.id} data={data!} room={room} saved={accept} report={report} initiallyOpen/>}
             {id==='conference' && <p className="erhq-note">Calls open only on your request and follow the installed Calls plugin’s availability and consent flow. No microphone or camera is activated by entering a room.</p>}
         </>;
     }
@@ -406,6 +402,7 @@ function Office({teamID, teamName, teamSlug, exit}: {teamID: string; teamName: s
         {label:'Office map',shortcut:'M',disabled:!data,run:()=>{show('map');game.current?.map();}},
     ];
     if(data?.admin && data.layout.building)menuItems.push({label:'Building mode',run:()=>show('building')});
+    if(data?.admin)menuItems.push({label:'Room chat links',run:()=>show('channels')});
     if(data?.features.speech)menuItems.push({label:'Temporary speech',run:()=>{
         game.current?.control(0,0);setChatOpen(true);
         requestAnimationFrame(()=>dialog.current?.querySelector<HTMLInputElement>('#erhq-speech')?.focus());
@@ -422,7 +419,6 @@ function Office({teamID, teamName, teamSlug, exit}: {teamID: string; teamName: s
         <main className="erhq-main"><div className="erhq-world">
             <div className="erhq-canvas" ref={host} aria-label="Virtual office. Use WASD or arrow keys to move, E to interact. Click a destination to walk. Tab to office controls." role="application"/>
             {!ready && <div className="erhq-loading" role="status"><RobotIcon/><h3>Opening the workshop…</h3><p>{data?'Unpacking a few thousand pixels.':'Finding your desk.'}</p></div>}
-            <div className="erhq-scene-caption"><span className="erhq-eyebrow">THE WORKSHOP / 01</span><strong>A place to be together.</strong><span>Move with WASD · click to explore</span></div>
             <div className="erhq-camera" aria-label="Camera controls"><button aria-label="Zoom out" onClick={() => game.current?.zoom(-0.2)}>−</button><button aria-label="Fit office map" onClick={() => game.current?.map()}>▦</button><button aria-label="Center on my character" onClick={() => game.current?.focus()}>◎</button><button aria-label="Zoom in" onClick={() => game.current?.zoom(0.2)}>+</button></div>
             <div className="erhq-touch" aria-label="Touch movement controls">{[['↑',0,-1],['←',-1,0],['↓',0,1],['→',1,0]].map(([label,x,y]) => <button key={label} aria-label={`Move ${{'↑':'up','←':'left','↓':'down','→':'right'}[label]}`} onPointerDown={(e) => {e.currentTarget.setPointerCapture(e.pointerId); game.current?.control(+x,+y);}} onPointerUp={() => game.current?.control(0,0)} onPointerCancel={() => game.current?.control(0,0)}>{label}</button>)}</div>
             {wheelView && wheel && <ActionWheel title={wheelView.title} items={wheelView.items} anchor={wheel.at} close={closeWheel}
@@ -437,7 +433,8 @@ function Office({teamID, teamName, teamSlug, exit}: {teamID: string; teamName: s
                 {panel==='customize' && data && <Customizer data={data} report={report} saved={(a) => {accept({...data,players:data.players.map((p) => p.user_id===data.self_id?{...p,avatar:a}:p)});}}/>}
                 {panel==='map' && data && <><h3>Around the workshop</h3><p>Click a room for its people and channel.</p>{data.layout.rooms.map((room) => <button key={room.id} className="erhq-room" onClick={() => select({kind:'room',id:room.id})}><strong>{room.name}</strong><small>{room.id==='reception'?'Say hello. Read the latest.':room.id==='engineering'?'A home for every builder.':room.id==='break'?'Recharge your human batteries.':room.id==='conference'?'Make space for a conversation.':'Turn a what-if into a shipped-it.'}</small></button>)}<button onClick={() => game.current?.map()}>Fit whole office</button></>}
                 {panel==='settings' && <><h3>A comfortable workspace</h3><label className="erhq-check"><input type="checkbox" checked={reduced} onChange={(e) => setReduced(e.target.checked)}/>Reduce motion</label><label className="erhq-check"><input type="checkbox" checked={names} onChange={(e) => setNames(e.target.checked)}/>Show character names</label><p className="erhq-note">Rendering pauses when this tab is hidden. Your character walks home; your Mattermost status is unchanged.</p>{(data?.admin || adminAccess) && <button className="erhq-primary" onClick={() => show('admin')}>Administration</button>}<button onClick={() => show('help')}>Help and accessibility</button></>}
-                {panel==='admin' && (data?.admin || adminAccess) && <Admin data={data} teamID={teamID} report={report} refresh={refresh}/>}
+                {panel==='admin' && (data?.admin || adminAccess) && <Admin data={data} teamID={teamID} report={report} refresh={refresh} manageChannels={()=>show('channels')}/>}
+                {panel==='channels' && data?.admin && <RoomChannelManager data={data} saved={accept} report={report}/>}
                 {panel==='building' && data?.admin && data.layout.building && <BuildingMode data={data} saved={accept} report={report} exit={()=>show('welcome')}/>}
                 {panel==='help' && <><h3>Make yourself at home</h3><dl>
                     <dt>Move</dt><dd>WASD / arrows while the office canvas is focused, or click a walkable tile.</dd>
@@ -455,7 +452,7 @@ function Office({teamID, teamName, teamSlug, exit}: {teamID: string; teamName: s
                 {panel==='profile' && selection?.kind==='player' && <ProfileDetails userID={selection.id}/>}
                 {panel==='room' && selection?.kind==='room' && data && roomPanel(selection.id)}
             </div>
-        </section>}<RoomChat data={data}/></main>
+        </section>}<RoomChat data={data} saved={accept} report={report}/></main>
         <footer className="erhq-footer"><span><span className="erhq-status-dot"/>{fatal?'Reconnection needed':ready?'Connected':'Joining the office…'}</span><span role="status" aria-live="polite">{notice}</span><button onClick={() => show('help')}>Controls &amp; privacy</button></footer>
     </section></div>;
 }

@@ -41,19 +41,33 @@ export function blockPlacement(state:BuildingState,catalog:Record<string,RoomDef
     if(!['left','right'].includes(draft.side))return 'Connect the room to a hallway side.';
     if(!Number.isInteger(draft.y))return 'Snap the room to a whole grid square.';
     const b=draftBounds(draft,catalog);
-    if(b.y<7||b.y+b.h>8+f.bays*9)return 'Extend the hallway to fit this room.';
+    if(b.y<7||b.y+b.h>8+(state.config.hallway_bays||f.bays)*9)return 'This room exceeds the automatic spine limit for this floor.';
     if(state.tiles.some(t=>t.floor===floor&&t.id!==draft.id&&blocksOverlap(b,blockBounds(t,catalog))))return 'Blocked · overlaps another room.';
     const desks=state.tiles.filter(t=>t.floor===floor&&t.id!==draft.id).reduce((n,t)=>n+t.desk_ids.length,0);
     if(desks+draft.desk_count>state.config.floor_capacity)return 'This room would exceed the floor workstation limit.';
     const selected=state.tiles.find(t=>t.id===draft.id);
     if(selected&&selected.desk_ids.filter(id=>Object.values(state.assignments).includes(id)).length>draft.desk_count)return 'Reassign occupied desks before reducing their count.';
 }
+export function roomSlots(state:BuildingState,catalog:Record<string,RoomDefinition>,floor:string,draft:Draft):Draft[] {
+    const result:Draft[]=[];
+    for(const side of ['left','right']){
+        const rows=new Set([7]);
+        for(const tile of state.tiles.filter(t=>t.floor===floor&&t.id!==draft.id&&t.side===side)){
+            const b=blockBounds(tile,catalog);rows.add(b.y+b.h-1);
+        }
+        for(const y of [...rows].sort((a,b)=>a-b)){
+            const candidate={...draft,id:undefined,side,y};
+            if(!blockPlacement(state,catalog,floor,candidate))result.push(candidate);
+        }
+    }
+    return result.sort((a,b)=>a.y-b.y||a.side.localeCompare(b.side));
+}
 
 // Client hints only. The server independently validates every placement and CAS.
 export function placement(state:BuildingState,catalog:Record<string,Pick<RoomDefinition,'capacity'>>,floor:string,bay:number,side:string,type:string):string|undefined {
     const f=state.floors.find(f=>f.id===floor),d=catalog[type];
     if(!f || !d || type==='hallway' || type==='reception') return 'Choose a floor and room from the catalog.';
-    if(bay<0 || bay>=f.bays || (side!=='left' && side!=='right')) return 'Extend the hallway to reach this connection.';
+    if(bay<0 || bay>=(state.config.hallway_bays||f.bays) || (side!=='left' && side!=='right')) return 'Choose a connection within the automatic spine limit.';
     if(state.tiles.some(t=>t.floor===floor && t.bay===bay && t.side===side)) return 'This connection already has a room.';
     const capacity=state.tiles.filter(t=>t.floor===floor).reduce((n,t)=>n+t.desk_ids.length,0);
     if(capacity+d.capacity>state.config.floor_capacity) return 'This room would exceed the floor workstation limit.';

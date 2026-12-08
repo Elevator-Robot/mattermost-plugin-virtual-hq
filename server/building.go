@@ -21,7 +21,7 @@ type buildingRecord struct {
 func compileBuilding(state building.State, legacy *Layout) Layout {
 	l := Layout{Version: state.Revision, Name: "The Office", Width: 32, Height: 16, TileSize: 32, Floors: []Floor{}, Rooms: []Room{}, Objects: []Object{}, Desks: []Desk{}, Building: &state}
 	for _, f := range state.Floors {
-		l.Height = max(l.Height, 8+f.Bays*building.BayStep)
+		l.Height = max(l.Height, f.HallEnd+1)
 	}
 	if legacy != nil {
 		l.Width = max(l.Width, legacy.Width)
@@ -68,7 +68,7 @@ func compileBuilding(state building.State, legacy *Layout) Layout {
 				l.Objects = append(l.Objects, Object{ID: "void-" + f.ID + "-" + id, Kind: "void", Floor: f.ID, X: float64(x), Y: float64(y), W: float64(w), H: float64(h), Solid: true})
 			}
 		}
-		end := 7 + f.Bays*building.BayStep
+		end := f.HallEnd
 		// Derive unbuilt space from actual block footprints, not fixed-size bay
 		// envelopes. Merge identical row spans to keep collision geometry small.
 		areas := []building.Rect{{X: 10, Y: 0, W: 12, H: 8}, {X: 14, Y: 7, W: 4, H: end - 7}}
@@ -166,8 +166,9 @@ func (p *Plugin) readSavedBuilding(o *Office) (bool, error) {
 		}
 		// Schema 2's implicit bay geometry remains implicit and unchanged until
 		// an administrator edits/packs it. Only new/edited blocks use grid sizing.
-		if r.State.Schema == 2 {
+		if r.State.Schema == 2 || r.State.Schema == 3 {
 			r.State.Schema = building.Schema
+			r.State.RefreshFoundation()
 		}
 		if r.State.Validate() != nil || r.State.Revision < 1 {
 			return false, errors.New("unsupported or corrupt building schema")
@@ -549,17 +550,7 @@ func (p *Plugin) adminBuilding(w http.ResponseWriter, r *http.Request, uid strin
 	case "floor":
 		next.AddFloor(true)
 	case "extend":
-		found := false
-		for i := range next.Floors {
-			if next.Floors[i].ID == cmd.Floor && next.Floors[i].Bays < next.Config.HallwayBays {
-				next.Floors[i].Bays++
-				next.Floors[i].Manual = true
-				found = true
-			}
-		}
-		if !found {
-			err = errors.New("hallway limit reached or floor missing")
-		}
+		err = errors.New("the hallway spine grows automatically when rooms are placed")
 	case "rename":
 		if len(cmd.Name) < 1 || len(cmd.Name) > 60 {
 			err = errors.New("use a name with 1–60 characters")

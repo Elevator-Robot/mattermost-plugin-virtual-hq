@@ -133,6 +133,17 @@ func (a *fakeAPI) GetChannel(id string) (*model.Channel, *model.AppError) {
 	}
 	return nil, denied()
 }
+func (a *fakeAPI) GetChannelsForTeamForUser(tid, uid string, includeDeleted bool) ([]*model.Channel, *model.AppError) {
+	out := []*model.Channel{}
+	for _, c := range a.channels {
+		if c.TeamId == tid && (includeDeleted || c.DeleteAt == 0) {
+			if _, e := a.GetChannelMember(c.Id, uid); e == nil {
+				out = append(out, c)
+			}
+		}
+	}
+	return out, nil
+}
 func (a *fakeAPI) GetChannelMember(id, uid string) (*model.ChannelMember, *model.AppError) {
 	if uid != a.adminID {
 		return nil, denied()

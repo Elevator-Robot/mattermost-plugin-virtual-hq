@@ -1,6 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import type {Snapshot} from './types';
 import {csrfHeaders} from './api';
+import {RoomChannelLinker} from './room-channels';
 
 export function currentRoom(data:Snapshot) {
     const self=data.players.find(p=>p.user_id===data.self_id);
@@ -64,13 +65,14 @@ function ChannelChat({channel,data}: {channel:{id:string;name:string};data:Snaps
         </form>
     </>;
 }
-export function RoomChat({data}: {data?:Snapshot}) {
+export function RoomChat({data,saved=()=>{},report=()=>{}}: {data?:Snapshot;saved?(s:Snapshot):void;report?(s:string):void}) {
     const room=data && currentRoom(data),channel=room && data?.channels[room.id];
     const location=room?.name || (data?'Hallway':'Joining office…');
     return <aside className="erhq-sidebar erhq-room-chat" aria-label="Current room chat">
         <div className="erhq-panel-header"><div><span className="erhq-eyebrow">ROOM CHAT</span><h3>{location}</h3></div></div>
+        {room&&data?.admin&&<RoomChannelLinker key={room.id} data={data} room={room} saved={saved} report={report}/>}
         {channel && data?<ChannelChat key={`${room!.id}/${channel.id}`} channel={channel} data={data}/>:<p className="erhq-note erhq-chat-empty">
-            {!data?'Finding your room…':room?'No accessible Mattermost channel is linked to this room. An administrator can link an existing channel in office settings.':'You’re in the hallway. Enter a room to see its chat.'}
+            {!data?'Finding your room…':room?'No chat channel is available for this room. Rooms start disconnected; an administrator can explicitly link an existing channel. Normal channel membership still applies.':'You’re in the hallway. Enter a room to see its chat.'}
         </p>}
     </aside>;
 }

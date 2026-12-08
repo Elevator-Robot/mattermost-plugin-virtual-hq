@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import type {GameAPI, Snapshot, StateEvent, SocialEvent, Player, GameHandlers, OfficeObject, Avatar, Selection, Point} from './types';
 import {VERSION} from './version';
 import {seatedPresentation} from './seating';
-import {wallTiles, floorBounds, gridWall, colliders, canWalk, direction, approachPoint, interactionTarget, targetDistance, playerStepClear, SPEED, SKINS, SHIRTS, HAIRS, STATUS} from './world';
+import {wallTiles, floorBounds, spineEnd, gridWall, colliders, canWalk, direction, approachPoint, interactionTarget, targetDistance, playerStepClear, SPEED, SKINS, SHIRTS, HAIRS, STATUS} from './world';
 
 type Actor = {root: Phaser.GameObjects.Container; sprite: Phaser.GameObjects.Sprite; label: Phaser.GameObjects.Text; dot: Phaser.GameObjects.Arc; shadow: Phaser.GameObjects.Ellipse; data: Player; moving: boolean};
 const rgb = (hex: string) => hex.match(/[a-f\d]{2}/gi)!.map((s) => parseInt(s, 16));
@@ -135,31 +135,23 @@ export function createOfficeGame(host: HTMLElement, initial: Snapshot, handlers:
                 // Unbuilt bays are continuous solid structure, not black pits.
                 // The same material extends beyond camera bounds at any aspect ratio.
                 put(this.add.rectangle(0,0,l.width*32,l.height*32,0x778d7a).setOrigin(0).setDepth(-9.5));
-                const floor=l.building.floors.find(f=>f.id===this.floor)!;
-                const step=this.bayStep();
-                put(this.add.tileSprite(14*32,7*32,4*32,floor.bays*step*32,'office','oak').setOrigin(0).setDepth(-9));
-                // A soft woven runner warms the central passage without
-                // introducing furniture or changing its collision clearance.
-                put(this.add.tileSprite(15*32,8*32,2*32,Math.max(1,floor.bays*step-2)*32,'office','carpet').setOrigin(0).setDepth(-8.8));
-                for(let bay=0;bay<floor.bays;bay++) {
-                    put(this.add.rectangle(16*32,(10+bay*step)*32,44,6,0xcad5ad,0.55).setDepth(-4));
-                }
+                const end=spineEnd(l,this.floor);
+                put(this.add.tileSprite(14*32,7*32,4*32,(end-7)*32,'office','oak').setOrigin(0).setDepth(-9));
             }
             const light = (x: number, y: number, w: number, h: number, alpha = 1) => {
                 put(this.add.image(x * 32, y * 32, 'office', 'warm_light').setDisplaySize(w * 32, h * 32).setAlpha(alpha).setDepth(-5));
             };
             for (const r of l.rooms.filter((r) => r.floor === this.floor)) {
-                put(this.add.tileSprite(r.x * 32, r.y * 32, r.w * 32, r.h * 32, 'office', r.style).setOrigin(0).setDepth(-9));
+                put(this.add.tileSprite(r.x * 32, r.y * 32, r.w * 32, r.h * 32, 'office', 'oak').setOrigin(0).setDepth(-9));
                 const sideDoor=r.door==='left'||r.door==='right';
                 const doorX = (sideDoor?(r.door==='left'?r.x+0.5:r.x+r.w-0.5):r.x + Math.floor(r.w / 2) + 0.5) * 32;
                 const doorY = (sideDoor?r.y+Math.floor(r.h/2)+0.5:r.door === 'top' ? r.y + 0.5 : r.y + r.h - 0.5) * 32;
                 const nameplate = l.width <= 32 || r.w <= 8;
                 const labelY = r.door === 'bottom' ? r.y + r.h - 1.6 : r.y + 1.6;
                 const text = put(this.add.text(nameplate ? doorX : (r.x + r.w / 2) * 32, nameplate ? doorY : labelY * 32, r.name, {
-                    fontFamily: 'monospace', fontSize: nameplate ? '9px' : '15px', color: nameplate || r.style === 'carpet' ? '#ead3b7' : '#625e4c',
+                    fontFamily: 'monospace', fontSize: nameplate ? '10px' : '15px', color: '#273f3a',
                     fontStyle: 'bold', letterSpacing: nameplate ? 0.5 : 2, align: 'center',
-                    backgroundColor: nameplate ? '#365650' : undefined,
-                    padding: nameplate ? {x:3,y:2} : {x:0,y:0},
+                    padding: {x:0,y:0},
                 }).setOrigin(0.5).setDepth(nameplate ? -1.5 : -3));
                 if(sideDoor)text.setAngle(-90);
                 this.interactive(text,{kind:'room',id:r.id},r.name);
@@ -171,11 +163,6 @@ export function createOfficeGame(host: HTMLElement, initial: Snapshot, handlers:
                         .setDisplaySize(24, 36).setDepth((r.y + 1.5) * 32));
                 }
             }
-            // Textiles are presentation only; saved layouts and collision stay intact.
-            for (const o of l.objects.filter((o) => o.floor === this.floor && ['table', 'project_table'].includes(o.kind))) {
-                put(this.add.image((o.x + o.w / 2) * 32, (o.y + o.h / 2 + 0.5) * 32, 'office', 'rug')
-                    .setDisplaySize((o.w + 2) * 32, (o.h + 3) * 32).setAlpha(0.88).setDepth(-8.5));
-            }
             for (const wall of wallTiles(l, this.floor,this.floorSize())) {
                 put(this.add.image(wall.x * 32, wall.y * 32, 'office', `wall_${wall.mask}`).setOrigin(0).setDepth(-1));
                 // Cast shadows on exposed edges, never at each vertical tile seam.
@@ -183,7 +170,7 @@ export function createOfficeGame(host: HTMLElement, initial: Snapshot, handlers:
                 if (!(wall.mask&2)) put(this.add.rectangle((wall.x+1) * 32, wall.y * 32, 4, 32, 0x263e35, 0.12).setOrigin(0).setDepth(-2));
             }
             const drawObject = (o: OfficeObject) => {
-                if(o.kind==='void') return; // Collision-only unbuilt space, never an atlas frame.
+                if(o.kind==='void'||o.kind==='rug') return; // Unbuilt space and retired decorative flooring are not rendered.
                 const frameName=o.kind==='chair'?'chair_north_base':o.kind;
                 const frame = this.textures.getFrame('office', frameName);
                 if (!frame) return;
@@ -401,9 +388,6 @@ export function createOfficeGame(host: HTMLElement, initial: Snapshot, handlers:
         }
         floorSize() {
             return floorBounds(state.layout,this.floor);
-        }
-        bayStep() {
-            return (state.layout.building?.foundation.find(m=>m.type==='hallway')?.height || 10)-1;
         }
         constrainCamera() {
             const c = this.cameras.main;

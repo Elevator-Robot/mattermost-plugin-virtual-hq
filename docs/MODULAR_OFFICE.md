@@ -1,4 +1,4 @@
-# Modular office and room blocks · 1.2.0
+# Modular office and room blocks · 1.3.0
 
 ## What changes
 
@@ -60,8 +60,10 @@ System administrators can select **Office menu → Building mode**:
    replaced. Reception/elevator remain fixed. Removing occupied offices is refused;
    shrinking may remove only unassigned desks.
 
-The same interface extends hallways, adds/renames floors, assigns/swaps employee
-workstations, mirrors room furniture, and edits automatic expansion rules.
+The same interface adds/renames floors, assigns/swaps employee workstations,
+mirrors room furniture, and edits automatic expansion rules. The hallway spine
+grows and shrinks automatically to the furthest room, with no manual extension.
+Visual room cards and highlighted placement spots preview rooms and spine growth.
 The reception/elevator and initial shared facilities cannot be removed.
 Buttons/inputs are keyboard accessible; building mode does not capture typing.
 Stale edits are rejected and the latest snapshot is loaded rather than overwriting
@@ -107,11 +109,12 @@ Storage failures leave the current live state unchanged; CAS conflicts reload
 the winning record and reject the stale edit. Periodic reconciliation retries
 failed provisioning.
 
-Schema 3 adds explicit grid footprints, content-sized desk counts (the saved desk
-IDs are authoritative), rotation and stable room/channel IDs. Schema-2 records
-load without repositioning rooms or rewriting the original record just to read it.
-The next explicit edit or provisioning change atomically persists schema 3.
-Do not run an older binary against edited schema-3 records; disable HQ while
+Schema 3 added explicit grid footprints, content-sized desk counts (the saved desk
+IDs are authoritative), rotation and stable room/channel IDs. Schema 4 derives
+each floor's exact `hall_end` from its rooms. Schema-2/3 records load without
+repositioning rooms or rewriting the original record just to read it; excess
+hallway tails are trimmed. The next edit or provisioning change persists schema 4.
+Do not run an older binary against edited schema-4 records; disable HQ while
 retaining KV if rollback is needed.
 
 On first use after upgrade:

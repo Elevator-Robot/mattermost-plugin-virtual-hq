@@ -434,8 +434,14 @@ for style in range(3):
                     box(d,(11,body_y+2,12,body_y+10),SHIRT[2])
                     box(d,(20,body_y+2,21,body_y+11),SHIRT[1])
                     if style==1:  # jacket and undershirt
-                        box(d,(15,body_y+1,17,body_y+10),"#e3dfc7")
-                        d.line((14,body_y+1,14,body_y+11),SHIRT[1])
+                        if direction==3:
+                            # The open front is hidden from behind. Keep a solid
+                            # fabric back with a shoulder seam and jacket hem.
+                            d.line((12,body_y+4,20,body_y+4),SHIRT[1])
+                            d.line((12,body_y+10,20,body_y+10),SHIRT[1])
+                        else:
+                            box(d,(15,body_y+1,17,body_y+10),"#e3dfc7")
+                            d.line((14,body_y+1,14,body_y+11),SHIRT[1])
                     elif style==2:  # hoodie
                         d.line((14,body_y+3,14,body_y+6),"#ece1ca")
                         d.line((18,body_y+3,18,body_y+6),"#ece1ca")

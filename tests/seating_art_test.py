@@ -7,6 +7,25 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 class SeatingArtworkTest(unittest.TestCase):
+    def test_open_jacket_has_a_solid_back_in_every_animation_variant(self):
+        sheet = Image.open(ROOT / "assets/characters.png").convert("RGBA")
+        undershirt = (227, 223, 199, 255)
+        fabric = (217, 87, 153, 255)
+        for hair in range(4):
+            for accessory in range(4):
+                variant = (4 + hair) * 4 + accessory
+                for frame in range(6):
+                    bob = 1 if frame in (2, 4) else 0
+                    body_y = 8 + bob + (1 if frame == 5 else 0) + 13
+                    with self.subTest(hair=hair, accessory=accessory, frame=frame):
+                        back_x = (3 * 6 + frame) * 32
+                        front_x = frame * 32
+                        y = variant * 48 + body_y
+                        self.assertEqual(sheet.getpixel((back_x + 16, y + 6)), fabric)
+                        self.assertEqual(sheet.getpixel((front_x + 16, y + 6)), undershirt)
+                        back = sheet.crop((back_x + 14, y + 3, back_x + 19, y + 10))
+                        self.assertNotIn(undershirt, [back.getpixel((x, y)) for y in range(back.height) for x in range(back.width)])
+
     def test_chair_foreground_is_only_the_near_backrest_and_armrests(self):
         frames = json.loads((ROOT / "assets/office.json").read_text())["frames"]
         atlas = Image.open(ROOT / "assets/office.png").convert("RGBA")

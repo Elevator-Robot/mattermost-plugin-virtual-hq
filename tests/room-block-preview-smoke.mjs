@@ -13,6 +13,7 @@ try{
     await expect(page.locator('.erhq-canvas canvas')).toBeVisible({timeout:30000});
     let data=await snapshot();
     const assignments={...data.layout.building.assignments},originalIDs=data.layout.desks.map(d=>d.id);
+    const originalTiles=new Set(data.layout.building.tiles.map(t=>t.id));
     const path=`/plugins/com.elevatorrobot.virtual-hq/api/office/${data.team_id}/building`;
     const post=async(body,status=200)=>{
         const r=await page.request.post(new URL(path,origin).href,{data:body,headers:{'X-Requested-With':'XMLHttpRequest'}});
@@ -33,7 +34,7 @@ try{
     await catalog.dragTo(grid,{targetPosition:{x:drop.x-box.x,y:drop.y-box.y}});
     await expect.poll(async()=>(await snapshot()).layout.building.tiles.length).toBe(data.layout.building.tiles.length+1);
     data=await snapshot();
-    let tile=data.layout.building.tiles.find(t=>t.manual&&!t.protected&&t.type==='shared');
+    let tile=data.layout.building.tiles.find(t=>!originalTiles.has(t.id)&&t.manual&&!t.protected&&t.type==='shared');
     expect(tile.desk_ids.length).toBe(2);expect(tile.grid).toBe(true);expect(tile.y).toBe(16);
     const id=tile.id;
     result.checks.push('native catalog drag-and-drop saves a content-sized two-desk office');
@@ -47,12 +48,13 @@ try{
     data=await snapshot();tile=data.layout.building.tiles.find(t=>t.id===id);
     expect(tile.width).toBe(7);expect(tile.height).toBe(10);
     result.checks.push('quarter-turn rotation changes the actual room footprint and survives server validation');
-    await page.getByRole('button',{name:'Extend hallway',exact:true}).click();
-    await expect.poll(async()=>(await snapshot()).layout.building.floors[0].bays).toBe(3);
+    await expect(page.getByRole('button',{name:'Extend hallway',exact:true})).toHaveCount(0);
     await select();await page.getByLabel('Room width',{exact:true}).fill('10');
     await page.getByLabel('Room length',{exact:true}).fill('11');
     await page.getByRole('button',{name:'Apply room changes',exact:true}).click();
     await expect.poll(async()=>(await snapshot()).layout.building.tiles.find(t=>t.id===id).height).toBe(11);
+    data=await snapshot();
+    expect(data.layout.building.floors[0].hall_end).toBe(26);
     await grid.scrollIntoViewIfNeeded();
     const start=await screen(23,21),target=await screen(9,29);
     await page.mouse.move(start.x,start.y);await page.mouse.down();
@@ -75,6 +77,7 @@ try{
         const rooms=data.layout.building.tiles.filter(t=>t.side===side&&t.floor==='hq').sort((a,b)=>a.y-b.y);
         for(let i=1;i<rooms.length;i++)expect(rooms[i].y).toBe(rooms[i-1].y+rooms[i-1].height-1);
     }
+    expect(data.layout.building.floors[0].hall_end).toBe(Math.max(...data.layout.rooms.filter(r=>r.floor==='hq').map(r=>r.y+r.h-1)));
     expect(data.layout.building.assignments).toEqual(assignments);
     expect(originalIDs.every(id=>data.layout.desks.some(d=>d.id===id))).toBe(true);
     const saved=data.layout.building;
@@ -91,6 +94,8 @@ try{
     await expect(page.locator('.erhq-canvas canvas')).toBeVisible();
     await frames();
     await page.screenshot({path:'dist/room-block-packed-office.png'});
+    data=await snapshot();
+    await post({revision:data.layout.building.revision,kind:'remove',id});
     expect(result.errors).toEqual([]);
     writeFileSync('dist/room-block-preview-smoke.json',JSON.stringify(result,null,2)+'\n');
     console.log(JSON.stringify(result,null,2));

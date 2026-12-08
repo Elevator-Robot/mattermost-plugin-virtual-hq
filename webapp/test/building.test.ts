@@ -8,7 +8,7 @@ test('building previews reject overlaps, missing hallway connections and excess 
     const catalog={office:{capacity:2},open:{capacity:6}};
     assert.equal(placement(state,catalog,'hq',1,'left','office'),undefined);
     assert.match(placement(state,catalog,'hq',0,'left','office')!,/already/);
-    assert.match(placement(state,catalog,'hq',2,'left','office')!,/Extend/);
+    assert.match(placement(state,catalog,'hq',2,'left','office')!,/spine limit/);
     assert.match(placement(state,catalog,'hq',1,'right','open')!,/exceed/);
 });
 test('room blocks size to desk count and quarter turns reflow their footprint',()=>{
@@ -27,7 +27,7 @@ test('block previews use real rectangles, shared walls and assignment-safe resiz
     const draft:Draft={type:'shared',side:'left',y:25,desk_count:2,width:0,height:0,rotation:0,mirrored:false};
     assert.equal(blockPlacement(state,catalog,'hq',draft),undefined);
     assert.match(blockPlacement(state,catalog,'hq',{...draft,y:24})!,/overlaps/);
-    assert.match(blockPlacement(state,catalog,'hq',{...draft,y:60})!,/Extend/);
+    assert.match(blockPlacement(state,catalog,'hq',{...draft,y:60})!,/spine limit/);
     assert.equal(blockPlacement(state,catalog,'hq',{...draft,id:'one',y:16,desk_count:1}),undefined);
     state.assignments={a:1,b:2};
     assert.match(blockPlacement(state,catalog,'hq',{...draft,id:'one',y:16,desk_count:1})!,/Reassign/);

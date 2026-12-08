@@ -1,7 +1,9 @@
 import React,{useEffect,useRef,useState} from 'react';
 import type {BuildingConfig,BuildingTile,RoomDefinition,Snapshot} from './types';
 import {request} from './api';
-import {blockBounds,blockPlacement,draftBounds,type Draft} from './building-model';
+import {blockBounds,blockPlacement,draftBounds,roomSlots,type Draft} from './building-model';
+import {RoomChannelLinker} from './room-channels';
+import {spineEnd} from './world';
 
 export function BuildingMode({data,saved,report,exit}: {data:Snapshot;saved(s:Snapshot):void;report(s:string):void;exit():void}) {
     const state=data.layout.building!;
@@ -26,12 +28,24 @@ export function BuildingMode({data,saved,report,exit}: {data:Snapshot;saved(s:Sn
     },[state.revision]);
     const selected=state.tiles.find(t=>t.id===selectedID&&t.floor===floor);
     const current=state.floors.find(f=>f.id===floor);
-    const height=8+(current?.bays||1)*9;
     const reason=draft?blockPlacement(state,catalog,floor,draft):undefined;
     const bounds=draft&&draftBounds(draft,catalog);
     const used=selected?.desk_ids.some(id=>Object.values(state.assignments).includes(id));
     const tiles=state.tiles.filter(t=>t.floor===floor);
+    const selectedRoom=selected&&data.layout.rooms.find(r=>{
+        const b=blockBounds(selected,catalog);
+        return r.floor===floor&&r.x===b.x&&r.y===b.y&&r.w===b.w&&r.h===b.h;
+    });
     const makeDraft=(type=kind):Draft=>({type,side:'left',y:7,desk_count:catalog[type]?.capacity||0,width:0,height:0,rotation:0,mirrored:false});
+    const slots=draft&&!draft.id?roomSlots(state,catalog,floor,draft):[];
+    const end=spineEnd(data.layout,floor);
+    const previewEnd=bounds&&!reason?Math.max(end,bounds.y+bounds.h-1):end;
+    const height=Math.max(end+1,previewEnd+1,...slots.map(d=>{const b=draftBounds(d,catalog);return b.y+b.h;}));
+    const chooseRoom=(type=kind)=>{
+        const next=makeDraft(type);
+        setKind(type);setSelectedID(undefined);
+        setDraft(roomSlots(state,catalog,floor,next)[0]||next);
+    };
     const tileDraft=(tile:BuildingTile):Draft=>{
         const b=blockBounds(tile,catalog);
         return {id:tile.id,type:tile.type,side:tile.side,y:b.y,desk_count:tile.desk_ids.length,
@@ -79,7 +93,16 @@ export function BuildingMode({data,saved,report,exit}: {data:Snapshot;saved(s:Sn
         svg.current?.focus();
     }
     function pointerMove(event:React.PointerEvent) {
-        const moving=drag.current;if(!moving||busy)return;
+        const moving=drag.current;
+        if(busy)return;
+        if(!moving){
+            if(latest.current&&!latest.current.id&&event.pointerType==='mouse'&&!event.buttons){
+                const p=point(event.clientX,event.clientY);
+                const slot=(event.target as Element).closest('.erhq-room-drop-slot');
+                setDraft({...latest.current,side:slot?.getAttribute('data-side')||(p.x<16?'left':'right'),y:slot?Number(slot.getAttribute('data-row')):Math.round(p.y)});
+            }
+            return;
+        }
         if(Math.hypot(event.clientX-moving.startX,event.clientY-moving.startY)<4&&!moving.moved)return;
         moving.moved=true;
         const p=point(event.clientX,event.clientY),d=moving.original;
@@ -97,16 +120,18 @@ export function BuildingMode({data,saved,report,exit}: {data:Snapshot;saved(s:Sn
     return <div className="erhq-building">
         <span className="erhq-eyebrow">BUILDING MODE · REVISION {state.revision}</span>
         <h3>A little room to grow</h3>
-        <p className="erhq-note">Each room is one block. Drag a catalog room or select and drag an existing room. Green means it fits; red means blocked. Drop to save. Tap a room, then use the controls on touch devices.</p>
+        <p className="erhq-note">Choose a room, then tap a highlighted space or drag it onto the plan. The hallway spine grows and shrinks with your rooms—nothing to extend manually.</p>
         <button onClick={exit}>Exit building mode</button>
         <label>Blueprint floor<select value={floor} onChange={e=>{setFloor(e.target.value);setSelectedID(undefined);setDraft(undefined);}}>
             {state.floors.map(f=><option key={f.id} value={f.id}>{f.name}</option>)}
         </select></label>
+        <button className="erhq-primary" disabled={busy} onClick={()=>chooseRoom()}>＋ Add a room</button>
         <div className="erhq-block-workspace"><div className="erhq-block-palette">
+        <h4>1 · Choose a room</h4>
         <div className="erhq-catalog" aria-label="Room catalog">
             {Object.values(catalog).filter(d=>d.id!=='hallway'&&d.id!=='reception').sort((a,b)=>a.name.localeCompare(b.name)).map(d=>
                 <button key={d.id} draggable={!busy} disabled={busy} aria-pressed={kind===d.id&&!selected}
-                    onClick={()=>{setKind(d.id);setSelectedID(undefined);setDraft(makeDraft(d.id));}}
+                    onClick={()=>chooseRoom(d.id)}
                     onDragStart={e=>{
                         e.dataTransfer.setData('application/x-erhq-room',d.id);e.dataTransfer.effectAllowed='copy';
                         const current=latest.current;
@@ -114,7 +139,10 @@ export function BuildingMode({data,saved,report,exit}: {data:Snapshot;saved(s:Sn
                         paletteDrag.current=next;
                         setKind(d.id);setSelectedID(undefined);latest.current=next;setDraft(next);
                     }} onDragEnd={()=>{paletteDrag.current=undefined;}}>
-                    <strong>{d.name}</strong><small>{d.capacity?`${d.capacity} workstations`:'Shared space'}</small>
+                    <svg className="erhq-room-thumbnail" viewBox="0 0 36 24" aria-hidden="true">
+                        <rect x="1" y="1" width="34" height="22" rx="2" fill="#ae916c" stroke="#d0c6a6"/>
+                        {d.capacity?Array.from({length:Math.min(d.capacity,6)},(_,i)=><g key={i}><rect x={5+i%3*10} y={5+Math.floor(i/3)*9} width="6" height="4" fill="#385954"/><rect x={7+i%3*10} y={10+Math.floor(i/3)*9} width="2" height="2" fill="#799f91"/></g>):d.id==='meeting'?<rect x="9" y="7" width="18" height="9" rx="1" fill="#536d59"/>:d.id==='break'?<><rect x="5" y="5" width="7" height="5" fill="#3d5f5c"/><rect x="13" y="13" width="17" height="5" fill="#777d67"/></>:<path d="M 18 7 v 10 M 13 12 h 10" stroke="#365650" strokeWidth="2"/>}
+                    </svg><strong>{d.name}</strong><small>{d.capacity?`${d.capacity} workstations`:'Shared space'}</small>
                 </button>)}
         </div>
         <div className="erhq-block-controls">
@@ -133,6 +161,7 @@ export function BuildingMode({data,saved,report,exit}: {data:Snapshot;saved(s:Sn
         </div>
         <p className="erhq-note">Grid = one floor tile. Rotation changes the room footprint; contents reflow upright at their original scale. Drag the corner handle to resize. R rotates, arrows move, Enter applies, Escape cancels. Doorways always face the hallway. Reception is fixed; required facilities can move but cannot be removed.</p>
         </div><div className="erhq-block-board">
+        <h4>2 · Place on the plan</h4>
         <div className="erhq-block-legend"><span>■ Selected</span><span>■ Fits</span><span>▧ Blocked</span><span>▨ Required</span></div>
         <div className="erhq-block-scroll">
             <svg ref={svg} className="erhq-block-grid" viewBox={`0 0 32 ${height}`} style={{height:'auto',aspectRatio:`32 / ${height}`}}
@@ -174,10 +203,21 @@ export function BuildingMode({data,saved,report,exit}: {data:Snapshot;saved(s:Sn
                     <pattern id="erhq-blocked" width=".8" height=".8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width=".8" height=".8" fill="#7e3c39"/><path d="M 0 0 L 0 .8" stroke="#ffb1a3" strokeWidth=".2"/></pattern>
                 </defs>
                 <rect width={32} height={height} fill="#193638"/>
-                <rect x={13} y={7} width={6} height={height-8} fill="#7e7761"/>
+                <rect x={13} y={7} width={6} height={Math.max(0,end-7+1)} fill="#7e7761"/>
+                {previewEnd>end&&<g className="erhq-spine-preview"><rect x={13} y={end} width={6} height={previewEnd-end+1} fill="#d0b978" fillOpacity=".25" stroke="#e4cd8d" strokeWidth=".12" strokeDasharray=".3 .2"/><text x={16} y={end+2} className="erhq-grid-text">AUTO</text></g>}
                 <rect x={10} y={0.2} width={12} height={7.6} rx=".3" fill="#556e68" stroke="#b9c4a2" strokeWidth=".15"/>
                 <text x={16} y={3.5} className="erhq-grid-text">RECEPTION</text><text x={16} y={5} className="erhq-grid-text">ELEVATOR · LOCKED</text>
                 <rect width={32} height={height} fill="url(#erhq-cell-grid)" pointerEvents="none"/>
+                {slots.map(slot=>{
+                    const b=draftBounds(slot,catalog);
+                    return <g key={`${slot.side}/${slot.y}`} className="erhq-room-drop-slot" data-side={slot.side} data-row={slot.y} role="button" tabIndex={0}
+                        aria-label={`Preview ${catalog[slot.type]?.name} on ${slot.side} at row ${slot.y}`}
+                        onPointerDown={e=>{e.stopPropagation();setDraft(slot);}}
+                        onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();setDraft(slot);}}}>
+                        <rect x={b.x+.15} y={b.y+.15} width={b.w-.3} height={b.h-.3} rx=".25" fill="#72b99d" fillOpacity=".08" stroke="#9ccdb5" strokeWidth=".12" strokeDasharray=".35 .2"/>
+                        <text x={b.x+b.w/2} y={b.y+b.h/2} className="erhq-grid-text">＋ PLACE HERE</text>
+                    </g>;
+                })}
                 {tiles.map(tile=>{
                     const b=blockBounds(tile,catalog),active=tile.id===selectedID;
                     return <g key={tile.id} role="button" tabIndex={0} aria-label={label(tile)} aria-pressed={active}
@@ -197,7 +237,7 @@ export function BuildingMode({data,saved,report,exit}: {data:Snapshot;saved(s:Sn
                     <text x={bounds.x+bounds.w/2} y={bounds.y+bounds.h/2} className="erhq-grid-text">{reason?'BLOCKED':'FITS'} · {draft.rotation}°</text>
                 </g>}
                 {selected&&bounds&&<rect role="button" aria-label="Resize selected room" tabIndex={0} className="erhq-resize-handle"
-                    x={(draft?.side==='left'?bounds.x:bounds.x+bounds.w)-.6} y={bounds.y+bounds.h-.6} width={1.2} height={1.2}
+                    x={draft?.side==='left'?bounds.x+.1:bounds.x+bounds.w-1.3} y={bounds.y+bounds.h-1.3} width={1.2} height={1.2}
                     onPointerDown={e=>begin(e,selected,'resize')}/>}
             </svg>
         </div>
@@ -218,6 +258,7 @@ export function BuildingMode({data,saved,report,exit}: {data:Snapshot;saved(s:Sn
         {selected&&<div className="erhq-section">
             <label>Room name<input maxLength={60} value={name} onChange={e=>setName(e.target.value)}/></label>
             <button disabled={busy||!name.trim()} onClick={()=>void run({kind:'rename',id:selected.id,name:name.trim()})}>Rename room</button>
+            {selectedRoom&&<RoomChannelLinker key={selectedRoom.id} data={data} room={selectedRoom} saved={saved} report={report}/>}
             <label>Replace empty room with<select value={kind} disabled={busy||used||selected.protected} onChange={e=>setKind(e.target.value)}>
                 {Object.values(catalog).filter(d=>!['hallway','reception'].includes(d.id)).map(d=><option key={d.id} value={d.id}>{d.name}</option>)}
             </select></label>
@@ -226,7 +267,6 @@ export function BuildingMode({data,saved,report,exit}: {data:Snapshot;saved(s:Sn
             {used&&<p className="erhq-note">Assigned desk IDs are retained when a room moves or grows. Reassign occupied desks before reducing the count or removing the room. Characters affected by a layout change return safely to their desks.</p>}
         </div>}
         <button disabled={busy} onClick={()=>{if(window.confirm('Pack rooms on this floor to remove unused gaps? Assigned desks and room links are retained; affected characters return to their desks.'))void run({kind:'compact',floor});}}>Pack rooms without gaps</button>
-        <button disabled={busy||!current||current.bays>=state.config.hallway_bays} onClick={()=>void run({kind:'extend',floor})}>Extend hallway</button>
         <button disabled={busy} onClick={()=>void run({kind:'floor'})}>Add floor</button>
         <form onSubmit={e=>{e.preventDefault();const input=new FormData(e.currentTarget).get('floor_name');if(input)void run({kind:'rename',id:floor,name:input});}}>
             <label>Floor name<input key={floor+current?.name} name="floor_name" maxLength={60} defaultValue={current?.name}/></label>
@@ -241,7 +281,7 @@ export function BuildingMode({data,saved,report,exit}: {data:Snapshot;saved(s:Sn
         </form>
         <details><summary>Automatic expansion rules</summary>
             <label>Workstations per floor<input type="number" min={1} max={128} value={config.floor_capacity} onChange={e=>setConfig({...config,floor_capacity:+e.target.value})}/></label>
-            <label>Maximum hallway bays<input type="number" min={2} max={12} value={config.hallway_bays} onChange={e=>setConfig({...config,hallway_bays:+e.target.value})}/></label>
+            <label>Automatic spine limit (room bays)<input type="number" min={2} max={12} value={config.hallway_bays} onChange={e=>setConfig({...config,hallway_bays:+e.target.value})}/></label>
             <label>Automatic room<select value={config.office_type} onChange={e=>setConfig({...config,office_type:e.target.value})}>{Object.values(catalog).filter(d=>d.capacity>0).map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
             <button disabled={busy} onClick={()=>void run({kind:'policy',config})}>Save expansion rules</button>
         </details>

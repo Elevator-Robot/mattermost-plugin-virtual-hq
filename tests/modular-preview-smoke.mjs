@@ -35,6 +35,12 @@ try {
     result.checks.push('actual plugin renderer, administrator role, modular Go backend and preview controls');
     const chat=page.getByRole('complementary',{name:'Current room chat'});
     await expect(chat).toBeVisible();
+    expect(Object.keys(data.channels)).toHaveLength(0);
+    const firstSelf=data.players.find(p=>p.user_id===data.self_id);
+    const linkedRoom=data.layout.rooms.find(r=>r.floor===firstSelf.floor&&firstSelf.x>=r.x&&firstSelf.x<r.x+r.w&&firstSelf.y>=r.y&&firstSelf.y<r.y+r.h);
+    await chat.getByRole('button',{name:'Link chat channel',exact:true}).click();
+    await chat.getByRole('radio',{name:/Town Square/}).check();
+    await chat.getByRole('button',{name:'Save channel link',exact:true}).click();
     await expect(chat).toContainText('synthetic room chat');
     await chat.getByLabel('Message this room').fill('Local synthetic room-chat check.');
     await chat.getByRole('button',{name:'Send message',exact:true}).click();
@@ -63,11 +69,7 @@ try {
     await page.getByRole('menuitem',{name:'Building mode',exact:true}).click();
     await page.getByRole('button',{name:'Empty room Shared space'}).click();
     await page.getByText('Connection shortcuts · keyboard placement',{exact:true}).click();
-    const empty=page.getByRole('button',{name:/^(left|right) connection \d+: empty$/});
-    if(!await empty.count()) {
-        await page.getByRole('button',{name:'Extend hallway',exact:true}).click();
-        await expect(empty.first()).toBeVisible();
-    }
+    const empty=page.getByRole('button',{name:/Preview Empty room on (left|right) at row/});
     await empty.first().click();
     await page.getByRole('button',{name:'Place room',exact:true}).click();
     await expect(page.getByRole('status').filter({hasText:'Building saved and synchronized.'})).toBeVisible();
@@ -114,6 +116,14 @@ try {
     },{timeout:20000}).toBe('sitting');
     await expect(chat).toBeVisible();
     await page.screenshot({path:'dist/preview-room-chat.png'});
+    const linkPath=`/plugins/${id}/api/office/${data.team_id}/room-channels`;
+    const detailsResponse=await page.request.get(new URL(`${linkPath}?room=${encodeURIComponent(linkedRoom.id)}`,origin).href);
+    expect(detailsResponse.status()).toBe(200);
+    const details=await detailsResponse.json();
+    await post(linkPath,{version:details.version,room_id:linkedRoom.id,channel_id:''});
+    await expect(chat.getByLabel('Message this room')).toHaveCount(0);
+    expect(Object.keys((await snapshot()).channels)).toHaveLength(0);
+    result.checks.push('explicit room linking and unlinking preserve messages and return the preview to disconnected rooms');
     await page.getByRole('button',{name:'Exit office',exact:true}).click();
     expect(result.errors).toEqual([]);
     writeFileSync('dist/preview-modular-live.json',JSON.stringify(result,null,2)+'\n');

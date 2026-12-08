@@ -4,7 +4,26 @@ This file distinguishes automated/simulated coverage from live verification.
 Final deployment observations are recorded in `dist/deployment-*.json` and the
 completion report; credentials never belong in those files.
 
-## Current results · 1.2.0 · 2026-12-06 · local only
+## Current results · 1.3.0 · 2026-12-07 · local only
+
+- Passed `npm run typecheck`, `npm run test:unit` (20 tests),
+  `npm run test:browser` (28 scenarios), and
+  `python3 -m unittest discover -s tests -p '*_test.py'` (16 tests).
+- Passed Go race tests and vet with
+  `mise exec go@1.26.4 -- env GOTOOLCHAIN=go1.26.11 go test -race ./server/... ./internal/...`
+  and the equivalent `go vet ./server/... ./internal/...`.
+- Both real-authority smoke scripts passed using
+  `PREVIEW_ORIGIN=http://127.0.0.1:18871`: `tests/room-block-preview-smoke.mjs`
+  and `tests/modular-preview-smoke.mjs`. These use synthetic local data only.
+- Coverage includes explicit link/unlink, membership/privacy, stale writes,
+  storage failures, automatic spine growth/shrink, visual placement and
+  rear-facing jacket frames. Linking never posts messages or joins channels.
+- Reviewed the actual preview screenshots for oak flooring, dark unboxed room
+  labels, removed caption and fitted spine, plus a before/after jacket contact sheet.
+- Version 1.3.0 has not been deployed or committed. The previously deployed
+  plugin remains 1.2.0; no production changes were made for this update.
+
+## Historical local results · 1.2.0 · 2026-12-06
 
 - `npm test` covers type checking, 20 TypeScript tests, 5 static-preview tests
   and 24 Chromium scenarios, including desktop pointer movement/corner resizing
@@ -28,8 +47,8 @@ completion report; credentials never belong in those files.
 - A one-iteration `BenchmarkReconcile500` measured approximately 32 ms and 38 MB
   on this workstation. This is synthetic building generation, not a client-load
   benchmark.
-- Production remains at the separately installed 1.1.0. This source's schema-3
-  room-block changes have **not** been deployed.
+- At the time of this local validation, production was still at 1.1.0.
+  Version 1.2.0 was subsequently deployed separately.
 
 ## Historical deployment · 1.1.0 · 2026-12-06
 

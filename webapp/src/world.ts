@@ -21,14 +21,17 @@ export const HAIR_NAMES = ['Cropped', 'Curly', 'Long', 'Swept'];
 export const ACCESSORY_NAMES = ['None', 'Glasses', 'Headphones', 'Cap'];
 
 export type FloorBounds={x:number;y:number;width:number;height:number};
+export function spineEnd(l:Layout,floor:string):number {
+    const f=l.building?.floors.find(f=>f.id===floor);
+    return f?.hall_end??7+(f?.bays||1)*9;
+}
 export function floorBounds(l:Layout,floor:string):FloorBounds {
     const modular=l.building?.floors.find(f=>f.id===floor);
     const rooms=l.rooms.filter(r=>r.floor===floor);
     if(!modular || !rooms.length)return {x:0,y:0,width:l.width,height:l.height};
     const x=Math.min(13,...rooms.map(r=>r.x));
     const right=Math.max(19,...rooms.map(r=>r.x+r.w));
-    const step=(l.building!.foundation.find(f=>f.type==='hallway')?.height || 10)-1;
-    return {x,y:0,width:right-x,height:8+modular.bays*step};
+    return {x,y:0,width:right-x,height:spineEnd(l,floor)+1};
 }
 
 export function walls(l: Layout, floor: string, bounds:FloorBounds={x:0,y:0,width:l.width,height:l.height}): OfficeObject[] {
@@ -63,16 +66,16 @@ export function wallTiles(l: Layout, floor: string,bounds?:FloorBounds): {x: num
         for (let y=r.y; y<r.y+r.h; y++) for (let x=r.x; x<r.x+r.w; x++) cells.set(`${x},${y}`,{x,y});
     }
     if(modular) {
-        const step=(l.building!.foundation.find(f=>f.type==='hallway')?.height || 10)-1;
+        const end=spineEnd(l,floor);
         // Unused hallway connections still have a wall, never an open edge
         // into the solid/unbuilt bay. Existing room doorways remain untouched.
-        for(let y=7;y<=7+modular.bays*step;y++)for(const x of [13,18]) {
+        for(let y=7;y<=end;y++)for(const x of [13,18]) {
             if(!l.rooms.some(r=>r.floor===floor && x>=r.x && x<r.x+r.w && y>=r.y && y<r.y+r.h)) {
                 cells.set(`${x},${y}`,{x,y});
             }
         }
         for(let x=13;x<=18;x++){
-            const y=7+modular.bays*step;
+            const y=end;
             cells.set(`${x},${y}`,{x,y});
         }
     }

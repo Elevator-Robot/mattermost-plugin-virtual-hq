@@ -11,7 +11,8 @@ test('modular camera bounds trim unused side envelopes and follow each built flo
         assert.equal(bounds.x,Math.min(...rooms.map(r=>r.x)));
         assert.equal(bounds.x+bounds.width,Math.max(...rooms.map(r=>r.x+r.w)));
         assert.ok(bounds.width<32);
-        assert.equal(bounds.height,8+floor.bays*9);
+        assert.equal(bounds.height,floor.hall_end!+1);
+        assert.equal(floor.hall_end,Math.max(...rooms.map(r=>r.y+r.h-1)));
         const tiles=wallTiles(layout,floor.id,bounds);
         assert.ok(tiles.every(t=>t.x>=bounds.x && t.x<bounds.x+bounds.width && t.y>=bounds.y && t.y<bounds.y+bounds.height));
         for(let y=0;y<bounds.height;y++) {

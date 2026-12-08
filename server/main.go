@@ -402,6 +402,10 @@ func (p *Plugin) ServeHTTP(_ *plugin.Context, w http.ResponseWriter, r *http.Req
 		fail(w, 405, "method not allowed")
 		return
 	}
+	if parts[3] == "room-channels" {
+		p.roomChannels(w, r, uid, o)
+		return
+	}
 	if parts[3] == "layout" || parts[3] == "desks" || parts[3] == "building" {
 		p.adminOffice(w, r, uid, o, parts[3])
 		return

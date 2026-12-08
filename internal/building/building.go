@@ -10,7 +10,7 @@ import (
 	"sort"
 )
 
-const Schema = 3
+const Schema = 4
 
 // Maximum bay envelope, not the footprint of every room. Catalog rooms fit
 // inside this stable attachment grid and the compiler aligns them to the hall.
@@ -80,10 +80,11 @@ func (c Config) Validate() error {
 }
 
 type Floor struct {
-	ID     string `json:"id"`
-	Name   string `json:"name"`
-	Bays   int    `json:"bays"`
-	Manual bool   `json:"manual"`
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Bays    int    `json:"bays"`
+	Manual  bool   `json:"manual"`
+	HallEnd int    `json:"hall_end"`
 }
 type Tile struct {
 	ID        string `json:"id"`
@@ -155,7 +156,7 @@ func (s *State) AddFloor(manual bool) string {
 		id = "hq"
 	}
 	s.NextFloor++
-	s.Floors = append(s.Floors, Floor{id, fmt.Sprintf("Floor %02d", s.NextFloor-1), 1, manual})
+	s.Floors = append(s.Floors, Floor{ID: id, Name: fmt.Sprintf("Floor %02d", s.NextFloor-1), Bays: 1, Manual: manual})
 	_, _ = s.Attach(id, 0, "left", "meeting", true)
 	_, _ = s.Attach(id, 0, "right", "break", true)
 	for i := range s.Tiles {
@@ -345,9 +346,6 @@ func (s *State) Reconcile(eligible []Occupant) error {
 				manual = manual || (t.Manual && !t.Protected)
 			}
 		}
-		if f.Manual {
-			bays = max(f.Bays, bays)
-		}
 		f.Bays = bays
 		if i > 0 && !f.Manual && !hasOffice && !manual {
 			fid := f.ID
@@ -369,7 +367,18 @@ func (s *State) Reconcile(eligible []Occupant) error {
 // are deterministic; side rooms remain the only freely placeable components.
 func (s *State) RefreshFoundation() {
 	out := []Foundation{}
-	for _, f := range s.Floors {
+	for fi := range s.Floors {
+		f := &s.Floors[fi]
+		end := 7
+		bays := 1
+		for _, t := range s.Tiles {
+			if t.Floor == f.ID {
+				b := Bounds(t)
+				end = max(end, b.Y+b.H-1)
+				bays = max(bays, RequiredBays(t))
+			}
+		}
+		f.Bays, f.HallEnd = bays, end
 		reception := f.ID + "-reception"
 		hall := func(bay int) string { return fmt.Sprintf("%s-hall-%d", f.ID, bay) }
 		out = append(out, Foundation{reception, "reception", f.ID, 10, 0, 12, 8, map[string]string{"bottom": hall(0)}})
@@ -392,7 +401,8 @@ func (s *State) RefreshFoundation() {
 					links[key] = t.ID
 				}
 			}
-			out = append(out, Foundation{hall(bay), "hallway", f.ID, 13, 7 + bay*BayStep, 6, RoomHeight, links})
+			start := 7 + bay*BayStep
+			out = append(out, Foundation{hall(bay), "hallway", f.ID, 13, start, 6, min(RoomHeight, end-start+1), links})
 		}
 	}
 	s.Foundation = out
@@ -412,7 +422,7 @@ func (s State) Validate() error {
 	desks := map[int]bool{}
 	maxFloor, maxTile := 0, 0
 	for _, f := range s.Floors {
-		if f.ID == "" || floors[f.ID] || f.Bays < 1 || f.Bays > s.Config.HallwayBays || len(f.Name) > 60 {
+		if f.ID == "" || floors[f.ID] || f.Bays < 1 || f.Bays > s.Config.HallwayBays || len(f.Name) > 60 || f.HallEnd < 7 || f.HallEnd > 7+s.Config.HallwayBays*BayStep {
 			return errors.New("invalid floor")
 		}
 		floors[f.ID] = true
@@ -504,8 +514,9 @@ func (s State) Validate() error {
 		return errors.New("invalid identifier sequence")
 	}
 	expected := s
+	expected.Floors = append([]Floor{}, s.Floors...)
 	expected.RefreshFoundation()
-	if !reflect.DeepEqual(expected.Foundation, s.Foundation) {
+	if !reflect.DeepEqual(expected.Foundation, s.Foundation) || !reflect.DeepEqual(expected.Floors, s.Floors) {
 		return errors.New("foundation connections do not match rooms")
 	}
 	return nil

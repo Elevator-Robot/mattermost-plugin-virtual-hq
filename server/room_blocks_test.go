@@ -51,7 +51,7 @@ func TestSchemaTwoRoomsStayPutUntilExplicitBlockEdit(t *testing.T) {
 	call(t, p, "POST", path, alice, map[string]any{"revision": got.Layout.Version - 1, "kind": "compact", "floor": "hq"}, 409)
 	call(t, p, "POST", path, alice, map[string]any{"revision": got.Layout.Version, "kind": "compact", "floor": "hq"}, 200)
 	var record buildingRecord
-	if json.Unmarshal(a.store["building/"+tid], &record) != nil || record.State.Schema != 3 {
+	if json.Unmarshal(a.store["building/"+tid], &record) != nil || record.State.Schema != building.Schema {
 		t.Fatal("explicit edit did not persist the new block schema")
 	}
 	if !reflect.DeepEqual(legacy.Assignments, record.State.Assignments) {
@@ -59,7 +59,7 @@ func TestSchemaTwoRoomsStayPutUntilExplicitBlockEdit(t *testing.T) {
 	}
 	p.offices = map[string]*Office{}
 	after := getSnapshot(t, p, tid, alice)
-	if after.Layout.Building.Schema != 3 {
+	if after.Layout.Building.Schema != building.Schema {
 		t.Fatal("edited blocks did not survive restart")
 	}
 	for _, player := range after.Players {

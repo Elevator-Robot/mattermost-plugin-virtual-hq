@@ -450,7 +450,7 @@ func TestModularAdministratorRoomAndAssignmentWorkflow(t *testing.T) {
 	command(map[string]any{"kind": "remove", "id": tile.ID}, 400)
 	command(map[string]any{"kind": "assign", "user_id": alice, "desk_id": old}, 200)
 	command(map[string]any{"kind": "remove", "id": tile.ID}, 200)
-	command(map[string]any{"kind": "extend", "floor": "hq"}, 200)
+	command(map[string]any{"kind": "extend", "floor": "hq"}, 400)
 	command(map[string]any{"kind": "rename", "id": "hq", "name": "Groundwork"}, 200)
 	command(map[string]any{"kind": "policy", "config": building.Config{FloorCapacity: 1, HallwayBays: 2, OfficeType: "shared"}}, 400)
 }

@@ -163,8 +163,8 @@ func (s State) CheckBlock(t Tile) error {
 	if (t.Side == "left" && b.X+b.W != 14) || (t.Side == "right" && b.X != 18) {
 		return errors.New("room must connect directly to the hallway")
 	}
-	if b.Y < 7 || b.Y+b.H > 8+floor.Bays*BayStep {
-		return errors.New("extend the hallway to fit this room")
+	if b.Y < 7 || b.Y+b.H > 8+s.Config.HallwayBays*BayStep {
+		return errors.New("this room exceeds the floor's automatic spine limit")
 	}
 	capacity := d.Capacity
 	for _, other := range s.Tiles {
@@ -187,6 +187,7 @@ func (s State) CheckBlock(t Tile) error {
 func (s *State) Place(floor, side, kind string, y int, spec RoomSpec) (string, error) {
 	next := *s
 	next.Tiles = append([]Tile{}, s.Tiles...)
+	next.Floors = append([]Floor{}, s.Floors...)
 	d, ok := Catalog[kind]
 	if !ok || kind == "hallway" || kind == "reception" {
 		return "", errors.New("choose a room type")
@@ -226,6 +227,7 @@ func (s *State) Place(floor, side, kind string, y int, spec RoomSpec) (string, e
 func (s *State) Transform(id, side string, y int, spec RoomSpec) error {
 	next := *s
 	next.Tiles = append([]Tile{}, s.Tiles...)
+	next.Floors = append([]Floor{}, s.Floors...)
 	for i, t := range next.Tiles {
 		if t.ID != id {
 			continue
@@ -303,6 +305,7 @@ func (s *State) Transform(id, side string, y int, spec RoomSpec) error {
 func (s *State) Compact(floor string) error {
 	next := *s
 	next.Tiles = append([]Tile{}, s.Tiles...)
+	next.Floors = append([]Floor{}, s.Floors...)
 	found := false
 	for _, f := range next.Floors {
 		found = found || f.ID == floor
@@ -374,7 +377,6 @@ func (s *State) AttachAvailable(floor, side, kind string) error {
 	if fi < 0 {
 		return errors.New("floor not found")
 	}
-	bays := trial.Floors[fi].Bays
 	trial.Floors[fi].Bays = trial.Config.HallwayBays
 	positions := []int{7}
 	firstOffice := true
@@ -423,7 +425,6 @@ func (s *State) AttachAvailable(floor, side, kind string) error {
 					trial.Tiles[i].RoomID = "project"
 				}
 			}
-			trial.Floors[fi].Bays = max(bays, RequiredBays(t))
 		}
 		trial.RefreshFoundation()
 		*s = trial

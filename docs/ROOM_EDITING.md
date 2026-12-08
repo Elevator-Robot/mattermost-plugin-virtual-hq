@@ -8,6 +8,9 @@ System administrators: **Office menu → Building mode**.
 - For offices, set **Desks in office** (1–24). The footprint sizes to that content.
 - Drag the catalog block onto the grid. It snaps to whole tiles and the nearest
   hallway side. A green outline means valid; striped red means blocked.
+- **Add a room** and the visual room cards show highlighted **Place here** spots.
+  Tap a spot to preview the room, then select **Place room**. A dashed spine
+  preview shows any hallway growth needed for that placement.
 - Drop to save. On touch or with a keyboard, select the preset, tap a grid square
   or use **Connection shortcuts**, then select **Place room**.
 
@@ -25,7 +28,9 @@ System administrators: **Office menu → Building mode**.
 
 Invalid drops never save. The status text explains overlaps, insufficient walking
 clearance, hallway length, floor capacity and assigned desks that cannot be removed.
-Extend the hallway before placing a block beyond its end.
+The hallway spine grows automatically when a room needs more length and shrinks
+when the last room is removed, moved or resized. It stops exactly at the furthest
+room wall. There is no manual hallway-extension action.
 
 ## Clean up existing gaps
 
@@ -39,3 +44,6 @@ its assigned desk count or removing it. Existing layout edits remain revision
 checked and server validated.
 
 This phase edits **rooms as whole blocks only**, not individual furniture objects.
+
+Select a room and use **Link chat channel** to explicitly choose an existing chat
+channel by name. New rooms have no default chat association. See [room chat](ROOM_CHAT.md).

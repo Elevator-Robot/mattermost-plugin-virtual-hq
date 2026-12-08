@@ -79,6 +79,12 @@ func newModularPreview(t *testing.T, ctx context.Context) *modularPreview {
 	}
 	p.bundle = root
 	host := &modularPreview{p: p, api: adapter, teamID: tid, selfID: alice, root: root, people: []string{alice, bob}, stop: ctx, chat: map[string][]*model.Post{}}
+	// Synthetic channels are available to choose, never assigned to rooms.
+	for _, name := range []string{"Town Square", "Project planning", "Team lounge"} {
+		cid := model.NewId()
+		api.channels[cid] = &model.Channel{Id: cid, TeamId: tid, Name: strings.ReplaceAll(strings.ToLower(name), " ", "-"), DisplayName: name, Type: model.ChannelTypeOpen}
+		host.chat[cid] = []*model.Post{{Id: model.NewId(), ChannelId: cid, UserId: bob, Message: "Welcome! This is synthetic room chat, stored only in this preview process.", CreateAt: time.Now().UnixMilli()}}
+	}
 	p.settingsRaw, _ = json.Marshal(p.settings)
 	api.store["settings/v1"] = p.settingsRaw
 	p.mu.Lock()
@@ -116,18 +122,6 @@ func (h *modularPreview) members(count int) (*Office, error) {
 	}
 	if err == nil {
 		h.p.presence(o)
-		if h.p.settings.RoomChannels[h.teamID] == nil {
-			h.p.settings.RoomChannels[h.teamID] = map[string]string{}
-		}
-		for _, room := range o.Layout.Rooms {
-			if h.p.settings.RoomChannels[h.teamID][room.ID] != "" {
-				continue
-			}
-			cid := model.NewId()
-			h.api.channels[cid] = &model.Channel{Id: cid, TeamId: h.teamID, Name: "demo-" + room.ID, DisplayName: room.Name}
-			h.p.settings.RoomChannels[h.teamID][room.ID] = cid
-			h.chat[cid] = []*model.Post{{Id: model.NewId(), ChannelId: cid, UserId: h.people[1], Message: "Welcome! This is synthetic room chat, stored only in this preview process.", CreateAt: time.Now().UnixMilli()}}
-		}
 	}
 	return o, err
 }

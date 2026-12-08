@@ -15,7 +15,7 @@ export type BuildingConfig = {floor_capacity:number;hallway_bays:number;office_t
 export type BuildingTile = {id:string;type:string;floor:string;bay:number;side:string;name:string;manual:boolean;protected:boolean;x:number;y:number;desk_ids:number[];rotation:number;mirrored:boolean;grid?:boolean;width?:number;height?:number;room_id?:string};
 export type BuildingState = {
     schema:number;revision:number;config:BuildingConfig;
-    floors:{id:string;name:string;bays:number;manual:boolean}[];
+    floors:{id:string;name:string;bays:number;manual:boolean;hall_end?:number}[];
     tiles:BuildingTile[];assignments:Record<string,number>;occupants:Record<string,{id:string;kind:'human'|'agent'}>;
     foundation:{id:string;type:string;floor:string;x:number;y:number;width:number;height:number;connections:Record<string,string>}[];
 };

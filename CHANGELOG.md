@@ -1,6 +1,21 @@
 # Changelog
 
-## 1.2.0 · unreleased
+## 1.3.0 · unreleased
+
+- Add searchable, explicit room-to-channel linking from room chat, room info,
+  building mode and Office menu; unlink without changing channel messages.
+- Start production and preview rooms disconnected; never create automatic links.
+  Preserve existing explicitly saved associations and enforce membership/privacy.
+- Grow and shrink the hallway spine to the furthest room automatically, with
+  visual placement spots, room thumbnails and a preview of spine growth.
+- Remove manual hallway extension and the Workshop / 01 scene caption.
+- Use oak flooring everywhere, without red runners or decorative rugs, and show
+  room names as dark text without background boxes.
+- Fix all rear-facing open-jacket animation frames to show solid jacket backs.
+- Read schema-2/3 layouts without moving rooms; trim excess spine and persist
+  updated architecture as schema 4 on the next edit.
+
+## 1.2.0
 
 - Edit whole rooms as grid-snapped blocks with pointer/touch movement, catalog
   drag-and-drop, quarter-turn footprint rotation, corner resizing and keyboard controls.

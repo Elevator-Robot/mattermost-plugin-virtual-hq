@@ -39,13 +39,14 @@ async function clickSelf(page,data,touch=false) {
 function snapshot(modular=false) {
     const layout=modular?JSON.parse(readFileSync('tests/fixtures/modular-office.json','utf8')).layout:starterLayout(4);
     return {team_id:'team',self_id:'alice',admin:true,sequence:1,server_time:Date.now(),inactivity_seconds:300,
-        features:{speech:true,reactions:true,calls:true},accessories:[0,1,2,3],channels:{project:{id:'project-channel',name:'Brain in Cup'}},layout,
+        features:{speech:true,reactions:true,calls:true},accessories:[0,1,2,3],channels:{},layout,
         players:['alice','bob','charlie','dana'].map((name,i)=>({user_id:name,name:name[0].toUpperCase()+name.slice(1),username:name,desk_id:i+1,
             floor:'hq',x:layout.desks[i].seat.x,y:layout.desks[i].seat.y,direction:3,posture:'sitting',viewing:i===0,status:['online','away','dnd','offline'][i],
             avatar:{skin:i,hair:i,hair_color:i,shirt:i,style:0,accessory:0}}))};
 }
-async function setup(page, {denyFirstJoin=false,modular=false}={}) {
+async function setup(page, {denyFirstJoin=false,modular=false,admin=true}={}) {
     const data=snapshot(modular),calls=[];
+    data.admin=admin;
     let settings={version:1,enabled:true,eligible_team_ids:['team'],inactivity_seconds:300,features:data.features,accessories:data.accessories,room_channels:{}};
     await page.route(`**/plugins/${id}/api/**`,async route=>{
         const req=route.request(),path=new URL(req.url()).pathname,body=req.postDataJSON();
@@ -54,6 +55,22 @@ async function setup(page, {denyFirstJoin=false,modular=false}={}) {
         if(path.endsWith('/api/admin')) {
             if(req.method()==='POST') settings={...body,version:body.version+1};
             result={settings,teams:[{id:'team',name:'Elevator Robot'}],master_enabled:true};
+        } else if(path.endsWith('/room-channels')) {
+            const choices=[
+                {id:'town-square',name:'town-square',display_name:'Town Square',type:'O'},
+                {id:'team-lounge',name:'team-lounge',display_name:'Team Lounge',type:'O'},
+                {id:'planning',name:'planning',display_name:'Project Planning',type:'P'},
+            ];
+            if(req.method()==='GET'){
+                const room=new URL(req.url()).searchParams.get('room'),channel=data.channels[room];
+                result={version:settings.version,room_id:room,linked:!!channel,channel:choices.find(c=>c.id===channel?.id)||null,choices};
+            }else{
+                if(body.version!==settings.version){await route.fulfill({status:409,json:{error:'Room links changed; reload before saving'}});return;}
+                const choice=choices.find(c=>c.id===body.channel_id);
+                if(choice)data.channels[body.room_id]={id:choice.id,name:choice.display_name,slug:choice.name};
+                else delete data.channels[body.room_id];
+                settings.version++;result=data;
+            }
         } else if(path.endsWith('/building')) {
             const catalog=JSON.parse(readFileSync('tests/fixtures/modular-office.json','utf8')).catalog;
             if(req.method()==='GET') result={catalog,state:data.layout.building};
@@ -286,6 +303,7 @@ test('room chat follows physical location, posts only to the current channel and
     });
     const {data,calls,errors}=await setup(page);
     data.channels.engineering={id:'engineering-chat',name:'Engineering'};
+    data.channels.project={id:'project-channel',name:'Brain in Cup'};
     data.sequence++;
     const update=()=>page.evaluate(({id,data})=>window.ws[`custom_${id}_state`]({data}),{id,data});
     await update();
@@ -313,6 +331,76 @@ test('room chat follows physical location, posts only to the current channel and
     await expect(chat).toBeVisible();
     await expect(page.getByRole('dialog',{name:'Office tools'})).toBeVisible();
     expect(errors).toEqual([]);
+});
+test('rooms start disconnected and admins explicitly search, link and unlink chat by name',async({page})=>{
+    const reads=[],posts=[];
+    await page.context().addCookies([{name:'MMCSRF',value:'test-csrf',url:'http://127.0.0.1:8462'}]);
+    await page.route('**/api/v4/channels/*/posts?*',async route=>{
+        reads.push(route.request().url());
+        const cid=new URL(route.request().url()).pathname.split('/')[4];
+        await route.fulfill({json:{order:['hello'],posts:{hello:{id:'hello',channel_id:cid,user_id:'bob',message:'Explicitly linked chat',create_at:Date.now()}}}});
+    });
+    await page.route('**/api/v4/posts',async route=>{posts.push(route.request().postDataJSON());await route.fulfill({json:{}});});
+    const {data,calls,errors}=await setup(page,{modular:true});
+    const chat=page.getByRole('complementary',{name:'Current room chat'});
+    await expect(chat).toContainText('Rooms start disconnected');
+    expect(reads).toEqual([]);
+    expect(data.channels).toEqual({});
+    await chat.getByRole('button',{name:'Link chat channel',exact:true}).click();
+    await expect(chat.getByText('No channel linked',{exact:true})).toBeVisible();
+    await expect(chat.getByRole('button',{name:'Save channel link',exact:true})).toBeDisabled();
+    await chat.getByLabel('Find a chat channel',{exact:true}).fill('lounge');
+    await expect(chat.getByRole('radio')).toHaveCount(1);
+    await chat.getByRole('radio',{name:/Team Lounge/}).check();
+    await chat.getByRole('button',{name:'Save channel link',exact:true}).click();
+    await expect(chat).toContainText('Explicitly linked chat');
+    const command=calls.findLast(c=>c.path.endsWith('/room-channels')&&c.method==='POST');
+    expect(command.body).toMatchObject({room_id:'engineering',channel_id:'team-lounge'});
+    expect(command.headers['x-csrf-token']).toBe('test-csrf');
+    expect(posts).toEqual([]);
+    await chat.getByLabel('Message this room').fill('unsent draft');
+    await chat.getByRole('button',{name:'Change chat channel',exact:true}).click();
+    await chat.getByRole('button',{name:'Unlink chat channel',exact:true}).click();
+    await expect(chat.getByLabel('Message this room')).toHaveCount(0);
+    await expect(chat).not.toContainText('Explicitly linked chat');
+    expect(calls.findLast(c=>c.path.endsWith('/room-channels')&&c.method==='POST').body.channel_id).toBe('');
+    expect(posts).toEqual([]);
+    await officeMenu(page,'Room chat links');
+    await expect(page.getByRole('heading',{name:'Room chat links',exact:true})).toBeVisible();
+    await expect(page.getByLabel('Room to link',{exact:true})).toBeVisible();
+    await expect(page.getByPlaceholder('Channel ID (optional)')).toHaveCount(0);
+    expect(errors).toEqual([]);
+});
+test('channel linking is not offered to non-admins',async({page})=>{
+    const {calls}=await setup(page,{admin:false});
+    await expect(page.getByRole('button',{name:'Link chat channel',exact:true})).toHaveCount(0);
+    await page.getByRole('button',{name:'Office menu',exact:true}).click();
+    await expect(page.getByRole('menuitem',{name:'Room chat links',exact:true})).toHaveCount(0);
+    expect(calls.filter(c=>c.path.endsWith('/room-channels'))).toEqual([]);
+});
+test('a stale channel link is not retried or overwritten automatically',async({page})=>{
+    await setup(page);
+    let reads=0,writes=0;
+    await page.route(`**/plugins/${id}/api/office/team/room-channels*`,async route=>{
+        if(route.request().method()==='POST'){
+            writes++;await route.fulfill({status:409,json:{error:'Room links changed; reload before saving'}});
+        }else{
+            reads++;
+            const choice={id:'team-lounge',name:'team-lounge',display_name:'Team Lounge',type:'O'};
+            await route.fulfill({json:{version:reads,room_id:'engineering',linked:reads>1,channel:reads>1?choice:null,choices:[choice]}});
+        }
+    });
+    const chat=page.getByRole('complementary',{name:'Current room chat'});
+    await chat.getByRole('button',{name:'Link chat channel',exact:true}).click();
+    await chat.getByRole('radio',{name:/Team Lounge/}).check();
+    await chat.getByRole('button',{name:'Save channel link',exact:true}).click();
+    await expect(chat.getByRole('alert')).toContainText('Room links changed');
+    expect(writes).toBe(1);
+    await chat.getByRole('button',{name:'Reload channel choices',exact:true}).click();
+    await expect(chat).toContainText('Connected to #team-lounge');
+    await expect(chat.getByRole('button',{name:'Save channel link',exact:true})).toBeDisabled();
+    expect(writes).toBe(1);
+    expect(reads).toBe(2);
 });
 test('E cycles nearby mouse targets, opens colleague actions, and never steals typing',async({page})=>{
     const {data,errors}=await setup(page);
@@ -358,6 +446,22 @@ test('modular building renders and administrator blueprint previews placement an
     await expect(page.getByRole('button',{name:'left connection 1: Meeting room'})).toBeVisible();
     await page.getByRole('button',{name:'Exit building mode',exact:true}).click();
     await expect(page.getByRole('dialog',{name:'Office tools'})).toHaveCount(0);
+    expect(errors).toEqual([]);
+});
+test('visual placement spots preview automatic spine growth without an extension action',async({page})=>{
+    const {data,calls,errors}=await setup(page,{modular:true});
+    await officeMenu(page,'Building mode');
+    await expect(page.getByRole('button',{name:'Extend hallway',exact:true})).toHaveCount(0);
+    await page.getByRole('button',{name:'Private office 1 workstations',exact:true}).click();
+    await expect(page.locator('.erhq-room-thumbnail')).toHaveCount(6);
+    const end=data.layout.building.floors[0].hall_end;
+    await page.getByRole('button',{name:`Preview Private office on left at row ${end}`,exact:true}).click();
+    await expect(page.locator('.erhq-spine-preview')).toBeVisible();
+    await expect(page.locator('.erhq-room-ghost')).toHaveAttribute('data-valid','true');
+    expect(calls.filter(c=>c.path.endsWith('/building')&&c.method==='POST')).toEqual([]);
+    await page.getByRole('button',{name:'Place room',exact:true}).click();
+    await expect.poll(()=>calls.findLast(c=>c.path.endsWith('/building')&&c.method==='POST')?.body)
+        .toMatchObject({kind:'place',type:'individual',side:'left',y:end});
     expect(errors).toEqual([]);
 });
 test('room blocks preview desk sizing, rotation, invalid resizing and keyboard cancellation',async({page})=>{
@@ -717,9 +821,11 @@ test('textured flooring fills the viewport and desks have no public numbers',asy
     await page.setViewportSize({width:1400,height:1200});
     await page.addInitScript(()=>{
         window.officeText=[];
+        window.officeTextStyles=[];
         const original=CanvasRenderingContext2D.prototype.fillText;
         CanvasRenderingContext2D.prototype.fillText=function(text,...args) {
             window.officeText.push(String(text));
+            window.officeTextStyles.push({text:String(text),color:String(this.fillStyle),background:this.getImageData(0,0,1,1).data[3]});
             return original.call(this,text,...args);
         };
     });
@@ -743,13 +849,19 @@ test('textured flooring fills the viewport and desks have no public numbers',asy
     await expect.poll(flooring).toBe(true);
     const canvas=await page.locator('.erhq-canvas canvas').boundingBox();
     const zoom=Math.max(canvas.width/(data.layout.width*32),canvas.height/(data.layout.height*32));
-    const carpet=await page.locator('.erhq-canvas canvas').evaluate((c,{zoom,width,height})=>{
+    const flooringColor=await page.locator('.erhq-canvas canvas').evaluate((c,{zoom,width,height})=>{
         const x=Math.round(c.width/2+(3.5-width/2)*32*zoom);
         const y=Math.round(c.height/2+(4.5-height/2)*32*zoom);
         return Array.from(c.getContext('2d').getImageData(x,y,1,1).data);
     },{zoom,width:data.layout.width,height:data.layout.height});
-    expect(carpet[0]).toBeGreaterThan(carpet[1]*1.4);
-    expect(carpet[2]).toBeGreaterThan(carpet[1]);
+    expect(flooringColor[0]).toBeGreaterThan(flooringColor[1]);
+    expect(flooringColor[1]).toBeGreaterThan(flooringColor[2]);
+    await expect(page.locator('.erhq-scene-caption')).toHaveCount(0);
+    for(const room of data.layout.rooms){
+        const labels=await page.evaluate(name=>window.officeTextStyles.filter(t=>t.text===name),room.name);
+        expect(labels.length).toBeGreaterThan(0);
+        expect(labels.every(t=>t.color==='#273f3a'&&t.background===0)).toBe(true);
+    }
     const side=data.layout.rooms.find(r=>r.id==='reception');
     const wallColors=await page.locator('.erhq-canvas canvas').evaluate((c,{zoom,width,height,x,y})=>{
         const ctx=c.getContext('2d');
