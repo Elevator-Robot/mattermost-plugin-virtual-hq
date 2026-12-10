@@ -1,4 +1,4 @@
-# Modular office and room blocks · 1.3.0
+# Modular office and room blocks · 1.4.0
 
 ## What changes
 
@@ -72,8 +72,9 @@ another administrator's or automatic expansion's work.
 Footprints are bounded to 7–14 tiles across the hallway and 7–35 along it. A tall
 office may not fit when turned across the hallway; it stays a red, unsaved preview.
 Edits return affected characters safely to their assigned desks and stop stale
-movement paths. Room editing does not add individual-object editing; that is a
-separate future phase. See [room editing guide](ROOM_EDITING.md).
+movement paths. Building mode edits whole architectural blocks; furniture groups
+and materials use the in-world [furnishing studio](FURNISHING.md).
+See [room editing guide](ROOM_EDITING.md).
 
 **E** opens the nearby interaction wheel for people, rooms, desks, chairs and
 interactive objects. Press **E** repeatedly to cycle nearby targets; arrows and
@@ -113,8 +114,9 @@ Schema 3 added explicit grid footprints, content-sized desk counts (the saved de
 IDs are authoritative), rotation and stable room/channel IDs. Schema 4 derives
 each floor's exact `hall_end` from its rooms. Schema-2/3 records load without
 repositioning rooms or rewriting the original record just to read it; excess
-hallway tails are trimmed. The next edit or provisioning change persists schema 4.
-Do not run an older binary against edited schema-4 records; disable HQ while
+hallway tails are trimmed. Schema 5 adds room-local grouped furniture and finishes.
+The next edit or provisioning change persists schema 5.
+Do not run an older binary against edited schema-5 records; disable HQ while
 retaining KV if rollback is needed.
 
 On first use after upgrade:

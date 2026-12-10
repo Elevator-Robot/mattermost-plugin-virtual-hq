@@ -1,0 +1,24 @@
+{
+  "floors": [
+    {"id":"oak","name":"Oak planks","color":"#c6a078"},
+    {"id":"tile","name":"Ivory tile","color":"#ddd0b3"},
+    {"id":"slate","name":"Sage stone","color":"#92947d"},
+    {"id":"linen","name":"Linen carpet","color":"#c5bda5"}
+  ],
+  "walls": [
+    {"id":"sage","name":"Sage plaster","color":"#778d7a"},
+    {"id":"cream","name":"Cream plaster","color":"#d4c6a7"},
+    {"id":"brick","name":"Terracotta brick","color":"#ba836b"},
+    {"id":"stone","name":"Blue stone","color":"#8197a2"}
+  ],
+  "furniture": [
+    {"id":"plant","name":"Potted plant","w":1,"h":1,"solid":true},
+    {"id":"lamp","name":"Floor lamp","w":1,"h":1,"solid":true},
+    {"id":"sofa","name":"Sofa","w":5,"h":1.5,"solid":true},
+    {"id":"coffee","name":"Coffee station","w":2,"h":2,"solid":true},
+    {"id":"coffee_table","name":"Coffee table","w":3,"h":1,"solid":true},
+    {"id":"shelf","name":"Bookcase","w":3,"h":2,"solid":true},
+    {"id":"whiteboard","name":"Whiteboard","w":4,"h":1,"solid":true},
+    {"id":"chair","name":"Chair","w":1,"h":1,"solid":false}
+  ]
+}

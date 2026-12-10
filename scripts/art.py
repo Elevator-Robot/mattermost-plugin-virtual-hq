@@ -124,6 +124,35 @@ for mask in sorted({wall_mask(m) for m in range(256)}):
             d.point((x,y),color)
 sprites["wall"]=sprites["wall_0"]
 
+# Optional room finishes retain the same connected wall masks and collision.
+im,d=canvas("linen",32,32)
+box(d,(0,0,31,31),"#c5bda5")
+for yy in range(32):
+    for xx in range(32):
+        if (xx+yy*3)%7==0:d.point((xx,yy),"#b2ab95")
+        elif (xx*3+yy)%5==0:d.point((xx,yy),"#d6cdb3")
+wall_palettes={
+    "cream":["#d4c6a7","#6f685b","#91856f","#b0a187","#f2e5c9","#e3d5b8"],
+    "brick":["#ba836b","#614d46","#865c4e","#a46e58","#e7bd99","#cf9c7e"],
+    "stone":["#8197a2","#354f5b","#536b78","#6c828d","#cad8d3","#a5b9bb"],
+}
+original=["#778d7a","#354f46","#426456","#607c67","#ddd0a6","#b7b594"]
+for material,colors in wall_palettes.items():
+    lookup={tuple(bytes.fromhex(a[1:])):tuple(bytes.fromhex(b[1:]))+(255,) for a,b in zip(original,colors)}
+    for mask in sorted({wall_mask(m) for m in range(256)}):
+        im,d=canvas(f"wall_{material}_{mask}",32,32)
+        source=sprites[f"wall_{mask}"]
+        for yy in range(32):
+            for xx in range(32):
+                pixel=source.getpixel((xx,yy))
+                color=lookup[pixel[:3]]
+                if pixel[:3]==(119,141,122):
+                    if material=="brick" and (yy%8==0 or (xx+(8 if yy//8%2 else 0))%16==0):
+                        color=(164,141,119,255)
+                    elif material=="stone" and (yy%16==0 or (xx+(12 if yy//16%2 else 0))%24==0):
+                        color=(103,124,132,255)
+                d.point((xx,yy),color)
+
 im,d=canvas("desk",96,64)
 panel(d,4,10,88,46,"#c58e5b","#e7b779","#966c4c")
 for x in (9,82):

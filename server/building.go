@@ -146,6 +146,7 @@ func compileBuilding(state building.State, legacy *Layout) Layout {
 			l.Objects = append(l.Objects, object)
 		}
 	}
+	compileInteriors(&l, state.Design)
 	return l
 }
 
@@ -166,7 +167,7 @@ func (p *Plugin) readSavedBuilding(o *Office) (bool, error) {
 		}
 		// Schema 2's implicit bay geometry remains implicit and unchanged until
 		// an administrator edits/packs it. Only new/edited blocks use grid sizing.
-		if r.State.Schema == 2 || r.State.Schema == 3 {
+		if r.State.Schema >= 2 && r.State.Schema < building.Schema {
 			r.State.Schema = building.Schema
 			r.State.RefreshFoundation()
 		}
@@ -174,6 +175,9 @@ func (p *Plugin) readSavedBuilding(o *Office) (bool, error) {
 			return false, errors.New("unsupported or corrupt building schema")
 		}
 		layout := compileBuilding(r.State, r.Legacy)
+		if err := validateInteriors(layout, r.State.Design); err != nil {
+			return false, err
+		}
 		if err := validateLayout(layout); err != nil {
 			return false, fmt.Errorf("invalid saved building geometry: %w", err)
 		}
@@ -228,6 +232,9 @@ func (p *Plugin) saveBuilding(o *Office, next building.State) error {
 		return fmt.Errorf("%w: %v", errBuildingValidation, err)
 	}
 	layout := compileBuilding(next, o.Legacy)
+	if err := validateInteriors(layout, next.Design); err != nil {
+		return fmt.Errorf("%w: %v", errBuildingValidation, err)
+	}
 	if err := validateLayout(layout); err != nil {
 		return fmt.Errorf("%w: %v", errBuildingValidation, err)
 	}
@@ -253,6 +260,7 @@ func (p *Plugin) saveBuilding(o *Office, next building.State) error {
 
 func (p *Plugin) applyBuilding(o *Office, next building.State, raw []byte, layout Layout) {
 	oldDesks := o.Layout.Desks
+	oldObjects := o.Layout.Objects
 	movedRooms := []Room{}
 	for _, old := range o.Layout.Rooms {
 		for _, room := range layout.Rooms {
@@ -286,6 +294,15 @@ func (p *Plugin) applyBuilding(o *Office, next building.State, raw []byte, layou
 		for _, old := range oldDesks {
 			if old.ID == d.ID && old.Seat != d.Seat && q.Posture == "sitting" {
 				displaced = true
+			}
+		}
+		for _, old := range oldObjects {
+			if old.ID == q.seatID && old.Seat != nil {
+				for _, object := range layout.Objects {
+					if object.ID == old.ID && object.Seat != nil && (*old.Seat != *object.Seat || old.Floor != object.Floor) {
+						displaced = true
+					}
+				}
 			}
 		}
 		geometry, exists := blocks[q.Floor]

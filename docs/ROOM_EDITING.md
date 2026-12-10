@@ -43,7 +43,8 @@ but not removed. Reassign occupied workstations before shrinking their office be
 its assigned desk count or removing it. Existing layout edits remain revision
 checked and server validated.
 
-This phase edits **rooms as whole blocks only**, not individual furniture objects.
+Building mode edits **rooms as whole blocks**. For furniture groups and room
+finishes, use the separate in-world [Furnish office studio](FURNISHING.md).
 
 Select a room and use **Link chat channel** to explicitly choose an existing chat
 channel by name. New rooms have no default chat association. See [room chat](ROOM_CHAT.md).

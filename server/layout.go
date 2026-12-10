@@ -291,6 +291,11 @@ func validateLayout(l Layout) error {
 				return fmt.Errorf("desk %d is unreachable", d.ID)
 			}
 		}
+		for _, o := range l.Objects {
+			if o.Floor == f.ID && o.Seat != nil && !seen[int(o.Seat.Y)*l.Width+int(o.Seat.X)] {
+				return fmt.Errorf("seat %q is unreachable", o.ID)
+			}
+		}
 	}
 	return nil
 }

@@ -1,6 +1,17 @@
 # Changelog
 
-## 1.3.0 · unreleased
+## 1.4.0
+
+- Add an in-world furnishing studio with direct whole-group drag/drop, live
+  placement outlines, keyboard nudging, touch controls and cancellation.
+- Move desks with their desktop items and chair, and meeting tables with chairs,
+  while retaining workstation identifiers, owners and seated-player safety.
+- Add an illustrated furniture catalog and per-room textured floor/wall swatches
+  with explicit preview/apply, including independent shared-wall faces.
+- Persist room-local furniture and finishes in schema 5; preserve older geometry
+  on read and reject overlaps, blocked doors/seats, stale edits and failed writes.
+
+## 1.3.0
 
 - Add searchable, explicit room-to-channel linking from room chat, room info,
   building mode and Office menu; unlink without changing channel messages.

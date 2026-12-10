@@ -28,7 +28,12 @@ export type Layout = {
     version: number; name: string; width: number; height: number; tile_size: number;
     floors: {id: string; name: string; spawn: Point}[]; rooms: Room[];
     objects: OfficeObject[]; desks: Desk[]; expansion?: unknown;building?:BuildingState;
+    furniture?:FurnitureGroup[];surfaces?:Record<string,{floor:string;wall:string}>;
 };
+export type FurnitureGroup={id:string;kind:string;label:string;room_id:string;floor:string;x:number;y:number;w:number;h:number;desk_id?:number;added?:boolean;parts:OfficeObject[]};
+export type FurnishingTool={tool:'move'|'floor'|'wall'|'add';material?:string;item?:string;busy?:boolean};
+export type FurnishingSelection={id?:string;room_id?:string;label?:string;valid:boolean;pending:boolean;message:string};
+export type InteriorCommand={kind:'move'|'surface'|'add'|'remove';id?:string;room_id:string;x?:number;y?:number;item?:string;floor_material?:string;wall_material?:string};
 export type Features = {speech: boolean; reactions: boolean; calls: boolean};
 export type Settings = {
     version: number; enabled: boolean; eligible_team_ids: string[];
@@ -53,8 +58,10 @@ export type GameAPI = {
     map(): void; focus(): void; pause(paused: boolean): void; destroy(): void;
     elevator(): void; options(reducedMotion: boolean, labels: boolean): void;
     cancelInteraction(): void;
+    furnish(tool:FurnishingTool|null):void;
+    furnishingAction(action:'place'|'cancel'|'select'|'nudge'|'remove',id?:string,point?:Point):void;
 };
-export type GameHandlers = {input(dx: number, dy: number): void; action(a: Action): void; select(s: Selection, at?: Point): void; ready(): void; error(message: string): void};
+export type GameHandlers = {input(dx: number, dy: number): void; action(a: Action): void; select(s: Selection, at?: Point): void; ready(): void; error(message: string): void; furnishingChanged?(s:FurnishingSelection):void; saveInterior?(command:InteriorCommand):Promise<boolean>};
 export type Store = {getState(): any; subscribe(fn: () => void): () => void};
 export type Registry = {
     registerRootComponent(component: React.ComponentType): string;

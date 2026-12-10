@@ -33,11 +33,21 @@ class ConnectedWallArtworkTest(unittest.TestCase):
             self.assertEqual(corner.getpixel((31, n)), horizontal.getpixel((0, n)))
 
     def test_all_47_connected_shapes_are_opaque(self):
-        names = [name for name in self.frames if name.startswith("wall_")]
+        names = [name for name in self.frames if name.startswith("wall_") and name[5:].isdigit()]
         self.assertEqual(len(names), 47)
         for name in names:
             with self.subTest(name=name):
                 self.assertEqual(self.tile(int(name.split("_")[1])).getchannel("A").getextrema(), (255, 255))
+
+    def test_every_wall_material_has_the_same_47_opaque_topologies(self):
+        for material in ("cream", "brick", "stone"):
+            names = [n for n in self.frames if n.startswith(f"wall_{material}_")]
+            self.assertEqual(len(names), 47)
+            for name in names:
+                f = self.frames[name]["frame"]
+                im = self.atlas.crop((f["x"], f["y"], f["x"]+f["w"], f["y"]+f["h"]))
+                self.assertEqual(im.getchannel("A").getextrema(), (255, 255))
+                self.assertNotEqual(im.tobytes(), self.tile(int(name.split("_")[-1])).tobytes())
 
 
 if __name__ == "__main__":

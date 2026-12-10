@@ -406,6 +406,10 @@ func (p *Plugin) ServeHTTP(_ *plugin.Context, w http.ResponseWriter, r *http.Req
 		p.roomChannels(w, r, uid, o)
 		return
 	}
+	if parts[3] == "interiors" {
+		p.adminInteriors(w, r, uid, o)
+		return
+	}
 	if parts[3] == "layout" || parts[3] == "desks" || parts[3] == "building" {
 		p.adminOffice(w, r, uid, o, parts[3])
 		return

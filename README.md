@@ -60,6 +60,8 @@ See [operations](docs/OPERATIONS.md), [architecture](docs/ARCHITECTURE.md),
 - Automatically fitted hallway spine and visual room placement spots, one oak
   flooring style, and clean room labels without the scene-caption overlay.
 - Explicit searchable [room chat links](docs/ROOM_CHAT.md); rooms start unlinked.
+- In-world [furnishing and decoration](docs/FURNISHING.md): drag complete desks
+  and furniture sets, add illustrated furniture, and preview room finishes.
 - Persistent, automatic, unique desks for active non-bot, non-guest team members.
 - Six skin tones, four hairstyles, six hair colors, three clothing styles,
   eight clothing colors, glasses, headphones, and caps.

@@ -60,17 +60,19 @@ type Expansion struct {
 	MaxRows int   `json:"max_rows"`
 }
 type Layout struct {
-	Version   int             `json:"version"`
-	Name      string          `json:"name"`
-	Width     int             `json:"width"`
-	Height    int             `json:"height"`
-	TileSize  int             `json:"tile_size"`
-	Floors    []Floor         `json:"floors"`
-	Rooms     []Room          `json:"rooms"`
-	Objects   []Object        `json:"objects"`
-	Desks     []Desk          `json:"desks"`
-	Expansion *Expansion      `json:"expansion,omitempty"`
-	Building  *building.State `json:"building,omitempty"`
+	Version   int                         `json:"version"`
+	Name      string                      `json:"name"`
+	Width     int                         `json:"width"`
+	Height    int                         `json:"height"`
+	TileSize  int                         `json:"tile_size"`
+	Floors    []Floor                     `json:"floors"`
+	Rooms     []Room                      `json:"rooms"`
+	Objects   []Object                    `json:"objects"`
+	Desks     []Desk                      `json:"desks"`
+	Expansion *Expansion                  `json:"expansion,omitempty"`
+	Building  *building.State             `json:"building,omitempty"`
+	Furniture []FurnitureGroup            `json:"furniture,omitempty"`
+	Surfaces  map[string]building.Surface `json:"surfaces,omitempty"`
 }
 type Avatar struct {
 	Skin      int `json:"skin"`

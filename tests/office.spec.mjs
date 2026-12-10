@@ -20,6 +20,12 @@ async function overview(page) {
         requestAnimationFrame(next);
     }));
 }
+async function modularPoint(page,data,x,y){
+    const b=await page.locator('.erhq-canvas canvas').boundingBox(),rooms=data.layout.rooms.filter(r=>r.floor==='hq');
+    const left=Math.min(13,...rooms.map(r=>r.x)),right=Math.max(19,...rooms.map(r=>r.x+r.w));
+    const height=data.layout.building.floors[0].hall_end+1,zoom=Math.min(b.width/((right-left)*32),b.height/(height*32));
+    return {x:b.x+(x-left)*32*zoom,y:b.y+y*32*zoom};
+}
 async function arriveAtClickedTarget(page,data,calls,previousWalks=0) {
     await expect.poll(()=>calls.filter(c=>c.body?.kind==='walk').length).toBeGreaterThan(previousWalks);
     const goal=calls.findLast(c=>c.body?.kind==='walk').body;
@@ -71,6 +77,14 @@ async function setup(page, {denyFirstJoin=false,modular=false,admin=true}={}) {
                 else delete data.channels[body.room_id];
                 settings.version++;result=data;
             }
+        } else if(path.endsWith('/interiors')) {
+            if(body.revision!==data.layout.version){await route.fulfill({status:409,json:{error:'Office changed; reload before furnishing'}});return;}
+            if(body.kind==='surface'){
+                const surface=data.layout.surfaces[body.room_id];
+                if(body.floor_material)surface.floor=body.floor_material;
+                if(body.wall_material)surface.wall=body.wall_material;
+            }
+            data.layout.building.revision++;data.layout.version=data.layout.building.revision;result=data;
         } else if(path.endsWith('/building')) {
             const catalog=JSON.parse(readFileSync('tests/fixtures/modular-office.json','utf8')).catalog;
             if(req.method()==='GET') result={catalog,state:data.layout.building};
@@ -377,6 +391,92 @@ test('channel linking is not offered to non-admins',async({page})=>{
     await page.getByRole('button',{name:'Office menu',exact:true}).click();
     await expect(page.getByRole('menuitem',{name:'Room chat links',exact:true})).toHaveCount(0);
     expect(calls.filter(c=>c.path.endsWith('/room-channels'))).toEqual([]);
+});
+test('in-world furnishing selects complete desks, cancels previews and never walks while editing',async({page})=>{
+    const {data,calls,errors}=await setup(page,{modular:true});
+    await page.getByRole('button',{name:/Furnish office/}).click();
+    const studio=page.getByRole('region',{name:'In-world furnishing studio'});
+    await expect(studio).toBeVisible();
+    await expect(page.getByRole('dialog',{name:'Office tools',exact:true})).toHaveCount(0);
+    await studio.locator('summary').click();
+    const desk=data.layout.furniture.find(g=>g.desk_id);
+    await studio.getByRole('button',{name:`Select ${desk.label} (${desk.id})`,exact:true}).click();
+    await page.keyboard.press('ArrowRight');
+    await expect(studio.getByRole('button',{name:'Place furniture',exact:true})).toBeEnabled();
+    await page.keyboard.press('Escape');
+    await expect(studio.getByRole('button',{name:'Place furniture',exact:true})).toHaveCount(0);
+    const before=calls.filter(c=>c.body?.kind==='walk').length;
+    await page.keyboard.press('w');
+    await expect(studio).toBeVisible();
+    expect(calls.filter(c=>c.body?.kind==='walk').length).toBe(before);
+    expect(calls.filter(c=>c.path.endsWith('/interiors'))).toEqual([]);
+    await studio.getByRole('button',{name:'Done furnishing',exact:true}).click();
+    await expect(studio).toHaveCount(0);
+    expect(errors).toEqual([]);
+});
+test('visual material swatches preview then save only the selected room with CSRF protection',async({page})=>{
+    await page.context().addCookies([{name:'MMCSRF',value:'design-csrf',url:'http://127.0.0.1:8462'}]);
+    const {data,calls,errors}=await setup(page,{modular:true});
+    await page.getByRole('button',{name:/Furnish office/}).click();await overview(page);
+    const studio=page.getByRole('region',{name:'In-world furnishing studio'}),room=data.layout.rooms.find(r=>r.id==='conference');
+    await studio.getByRole('button',{name:'▧ Floors',exact:true}).click();
+    await studio.getByRole('button',{name:'Ivory tile',exact:true}).click();
+    const p=await modularPoint(page,data,room.x+2,room.y+2);await page.mouse.click(p.x,p.y);
+    await expect(studio.getByRole('button',{name:'Apply finish',exact:true})).toBeEnabled();
+    expect(calls.filter(c=>c.path.endsWith('/interiors'))).toEqual([]);
+    await studio.getByRole('button',{name:'Cancel preview',exact:true}).click();
+    await expect(studio.getByRole('button',{name:'Apply finish',exact:true})).toHaveCount(0);
+    await page.mouse.click(p.x,p.y);
+    await studio.getByRole('button',{name:'Apply finish',exact:true}).click();
+    await expect.poll(()=>data.layout.surfaces[room.id].floor).toBe('tile');
+    const command=calls.findLast(c=>c.path.endsWith('/interiors'));
+    expect(command.body).toMatchObject({kind:'surface',room_id:room.id,floor_material:'tile'});
+    expect(command.headers['x-csrf-token']).toBe('design-csrf');
+    expect(Object.entries(data.layout.surfaces).filter(([id])=>id!==room.id).every(([,s])=>s.floor==='oak')).toBe(true);
+    expect(errors).toEqual([]);
+});
+test('furnishing is unavailable to non-admins and stale design writes are not replayed',async({page})=>{
+    const {data}=await setup(page,{modular:true,admin:false});
+    await expect(page.getByRole('button',{name:/Furnish office/})).toHaveCount(0);
+    await officeMenu(page,'Settings');
+    await expect(page.getByRole('button',{name:'Administration',exact:true})).toHaveCount(0);
+    data.admin=true;data.sequence++;
+    await page.evaluate(({id,data})=>window.ws[`custom_${id}_state`]({data}),{id,data});
+    await page.getByRole('button',{name:/Furnish office/}).click();await overview(page);
+    let writes=0;
+    await page.route(`**/plugins/${id}/api/office/team/interiors`,async route=>{
+        writes++;await route.fulfill({status:409,json:{error:'Office changed; reload before furnishing'}});
+    });
+    const studio=page.getByRole('region',{name:'In-world furnishing studio'}),room=data.layout.rooms.find(r=>r.id==='conference');
+    await studio.getByRole('button',{name:'▤ Walls',exact:true}).click();
+    await studio.getByRole('button',{name:'Terracotta brick',exact:true}).click();
+    const p=await modularPoint(page,data,room.x+2,room.y+2);await page.mouse.click(p.x,p.y);
+    await studio.getByRole('button',{name:'Apply finish',exact:true}).click();
+    await expect(studio.getByRole('alert')).toContainText('Office changed');
+    await expect(studio.getByRole('button',{name:'Apply finish',exact:true})).toHaveCount(0);
+    expect(writes).toBe(1);
+    expect(data.layout.surfaces[room.id].wall).toBe('sage');
+});
+test.describe('touch furnishing studio',()=>{
+    test.use({viewport:{width:430,height:932},hasTouch:true,isMobile:true});
+    test('visual finishes can be tapped on the real room without overflowing the game',async({page})=>{
+        const {data,errors}=await setup(page,{modular:true});
+        await page.getByRole('button',{name:/Furnish office/}).tap();await overview(page);
+        const studio=page.getByRole('region',{name:'In-world furnishing studio'});
+        await studio.getByRole('button',{name:'▧ Floors',exact:true}).tap();
+        await studio.getByRole('button',{name:'Sage stone',exact:true}).tap();
+        const r=data.layout.rooms.find(r=>r.id==='reception'),p=await modularPoint(page,data,r.x+3,r.y+3);
+        await page.touchscreen.tap(p.x,p.y);
+        await page.screenshot({path:'dist/furnishing-touch-preview.png'});
+        await expect(studio.getByRole('button',{name:'Apply finish',exact:true})).toBeVisible();
+        await studio.getByRole('button',{name:'Apply finish',exact:true}).tap();
+        await expect.poll(()=>data.layout.surfaces[r.id].floor).toBe('slate');
+        const bounds=await studio.boundingBox(),world=await page.locator('.erhq-world').boundingBox();
+        expect(bounds.x).toBeGreaterThanOrEqual(world.x);expect(bounds.x+bounds.width).toBeLessThanOrEqual(world.x+world.width+1);
+        await expect(page.getByRole('group',{name:'Touch movement controls'})).toHaveCount(0);
+        await page.screenshot({path:'dist/furnishing-touch.png'});
+        expect(errors).toEqual([]);
+    });
 });
 test('a stale channel link is not retried or overwritten automatically',async({page})=>{
     await setup(page);

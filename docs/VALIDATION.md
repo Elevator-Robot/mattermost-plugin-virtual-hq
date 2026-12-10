@@ -4,7 +4,47 @@ This file distinguishes automated/simulated coverage from live verification.
 Final deployment observations are recorded in `dist/deployment-*.json` and the
 completion report; credentials never belong in those files.
 
-## Current results · 1.3.0 · 2026-12-07 · local only
+## Current results · 1.4.0 · 2026-12-10 · local only
+
+- `npm test` passed: type checking, 23 TypeScript unit tests, 5 static-preview
+  tests and 32 Chromium scenarios, including real mobile-viewport/touch finishes.
+- `python3 -m unittest discover -s tests -p '*_test.py'` passed all 17 tests,
+  including all 47 connected shapes for each wall finish. `npm audit --audit-level=low`
+  found no vulnerabilities.
+- `mise exec go@1.26.4 -- env GOTOOLCHAIN=go1.26.11 go test -race ./server/... ./internal/...`
+  and the equivalent `go vet ./server/... ./internal/...` passed.
+- Using `PREVIEW_ORIGIN=http://127.0.0.1:18873`, all three actual Go/browser
+  smoke scripts passed: `tests/room-block-preview-smoke.mjs`,
+  `tests/modular-preview-smoke.mjs`, and `tests/furnishing-preview-smoke.mjs`.
+- The furnishing smoke drags actual grouped workstation sprites, previews/applies
+  floor and wall finishes, drops an illustrated furniture card, nudges by keyboard,
+  rejects an invalid drop, and verifies restart persistence with unchanged owners.
+- Backend tests cover administrator authorization, schema-4 migration without
+  rewriting recovery bytes, grouped seats/owners, room-local relocation,
+  atomic storage failures, stale versions and winning-writer CAS recovery.
+- Opened and reviewed `dist/furnishing-floor-preview.png`,
+  `dist/furnishing-office.png` and `dist/furnishing-touch.png`. These are synthetic
+  local previews, not production-browser verification.
+- No live furniture or finish edits were made as part of these tests.
+
+## Production deployment · 1.4.0 · 2026-12-10
+
+- Installed and independently verified active 1.4.0 on Bender. Mattermost remains
+  11.7.12; only HQ was reloaded, with no server/container restart.
+- Archive SHA-256:
+  `e130e9d0f871a742357c386da0a8d68ada33cc11f90e2c1b30ad57146c7444ea`.
+  Installed/generated/served files matched the approved package.
+- All five HQ KV records remained byte-identical, with schema 4/revision 59 still
+  persisted and schema 5 loaded compatibly in memory. Layouts, workstation owners,
+  avatars, settings, channel links and other plugins were preserved.
+- Server, database and filestore health were independently confirmed OK.
+- Verified root-only backups:
+  `/opt/bender/backups/virtual-hq/20261210T141637Z`. The database dump decoded
+  offline and all HQ recovery records matched; an actual restore was not performed.
+- Evidence is retained in ignored `dist/deployment-1.4.0-*.json` files.
+  No production furnishing writes or write-requiring UI tests were performed.
+
+## Historical local results · 1.3.0 · 2026-12-07
 
 - Passed `npm run typecheck`, `npm run test:unit` (20 tests),
   `npm run test:browser` (28 scenarios), and
@@ -20,8 +60,9 @@ completion report; credentials never belong in those files.
   rear-facing jacket frames. Linking never posts messages or joins channels.
 - Reviewed the actual preview screenshots for oak flooring, dark unboxed room
   labels, removed caption and fitted spine, plus a before/after jacket contact sheet.
-- Version 1.3.0 has not been deployed or committed. The previously deployed
-  plugin remains 1.2.0; no production changes were made for this update.
+- These checks preceded the separately authorized 1.3.0 installation.
+  Its live plugin version and server/database/filestore health were verified
+  after installation on 2026-12-08; visual browser checks were not performed.
 
 ## Historical local results · 1.2.0 · 2026-12-06
 

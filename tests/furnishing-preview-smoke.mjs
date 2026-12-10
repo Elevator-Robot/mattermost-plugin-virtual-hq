@@ -1,0 +1,100 @@
+// Actual renderer + Go persistence. Synthetic local preview only, never production.
+import {chromium,expect} from '@playwright/test';
+import {writeFileSync} from 'node:fs';
+const origin=new URL(process.env.PREVIEW_ORIGIN||'http://127.0.0.1:18872');
+if(origin.protocol!=='http:'||!['127.0.0.1','localhost'].includes(origin.hostname))throw new Error('Local preview only');
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox']});
+const result={synthetic_only:true,checks:[],errors:[]};
+let page;
+try{
+    page=await browser.newPage({viewport:{width:1800,height:1300}});
+    page.on('pageerror',e=>result.errors.push(e.message));
+    const writes=[];page.on('request',r=>{if(r.url().includes('/interiors')&&r.method()==='POST')writes.push(r.postDataJSON());});
+    const snapshot=async()=>{const r=await page.request.get(new URL('/preview/state',origin).href);expect(r.status()).toBe(200);return r.json();};
+    await page.goto(origin.href);await expect(page.locator('.erhq-canvas canvas')).toBeVisible({timeout:30000});
+    let data=await snapshot(),before=data;
+    const prefix=`/plugins/com.elevatorrobot.virtual-hq/api/office/${data.team_id}`;
+    if(!data.layout.rooms.some(r=>r.y===30&&r.door==='left')){
+        const response=await page.request.post(new URL(`${prefix}/building`,origin).href,{data:{revision:data.layout.version,kind:'place',floor:'hq',side:'right',type:'empty',y:30,width:12,height:12},headers:{'X-Requested-With':'XMLHttpRequest'}});
+        expect(response.status(),await response.text()).toBe(200);
+    }
+    await page.reload();await expect(page.locator('.erhq-canvas canvas')).toBeVisible();
+    data=await snapshot();
+    const room=data.layout.rooms.at(-1),desk=data.layout.furniture.find(g=>g.desk_id===data.players.find(p=>p.user_id===data.self_id).desk_id);
+    const assignments=data.layout.building.assignments;
+    const studio=page.getByRole('region',{name:'In-world furnishing studio'});
+    await page.getByRole('button',{name:/Furnish office/}).click();
+    await expect(studio).toBeVisible();
+    const overview=async()=>{
+        await page.getByRole('button',{name:'Fit office map',exact:true}).click();
+        await page.evaluate(()=>new Promise(resolve=>{let n=0;const frame=()=>++n===5?resolve():requestAnimationFrame(frame);requestAnimationFrame(frame);}));
+    };
+    const screen=async(x,y)=>{
+        const b=await page.locator('.erhq-canvas canvas').boundingBox(),d=await snapshot(),rooms=d.layout.rooms.filter(r=>r.floor==='hq');
+        const left=Math.min(13,...rooms.map(r=>r.x)),right=Math.max(19,...rooms.map(r=>r.x+r.w)),height=d.layout.building.floors[0].hall_end+1;
+        const zoom=Math.min(b.width/((right-left)*32),b.height/(height*32));
+        return {x:b.x+(x-left)*32*zoom,y:b.y+y*32*zoom};
+    };
+    await overview();
+    const start=await screen(desk.x+1.5,desk.y+1),target=await screen(room.x+3.5,room.y+3);
+    await page.mouse.move(start.x,start.y);await page.mouse.down();await page.mouse.move(target.x,target.y,{steps:15});await page.mouse.up();
+    await expect.poll(async()=>(await snapshot()).layout.furniture.find(g=>g.id===desk.id).room_id).toBe(room.id);
+    data=await snapshot();
+    const moved=data.layout.furniture.find(g=>g.id===desk.id),savedDesk=data.layout.desks.find(d=>d.id===desk.desk_id);
+    expect(savedDesk.x).toBe(room.x+2);expect(savedDesk.y).toBe(room.y+2);
+    expect(moved.parts.find(p=>p.kind==='chair').x).toBe(savedDesk.seat.x-.5);
+    expect(data.layout.building.assignments).toEqual(assignments);
+    result.checks.push('dragging the actual desktop moves desktop art and chair as one group, retaining ownership and seating');
+    await studio.getByRole('button',{name:'▧ Floors',exact:true}).click();
+    await studio.getByRole('button',{name:'Ivory tile',exact:true}).click();
+    await overview();
+    const paint=await screen(room.x+7,room.y+3);await page.mouse.click(paint.x,paint.y);
+    await expect(studio.getByRole('button',{name:'Apply finish',exact:true})).toBeEnabled();
+    expect((await snapshot()).layout.surfaces[room.id].floor).toBe('oak');
+    await page.screenshot({path:'dist/furnishing-floor-preview.png'});
+    await studio.getByRole('button',{name:'Apply finish',exact:true}).click();
+    await expect.poll(async()=>(await snapshot()).layout.surfaces[room.id].floor).toBe('tile');
+    await studio.getByRole('button',{name:'▤ Walls',exact:true}).click();
+    await studio.getByRole('button',{name:'Terracotta brick',exact:true}).click();
+    await page.mouse.click(paint.x,paint.y);
+    await studio.getByRole('button',{name:'Apply finish',exact:true}).click();
+    await expect.poll(async()=>(await snapshot()).layout.surfaces[room.id].wall).toBe('brick');
+    result.checks.push('visual floor and wall swatches preview on the actual room before an explicit atomic save');
+    await studio.getByRole('button',{name:'＋ Add furniture',exact:true}).click();
+    const plant=studio.getByRole('button',{name:'Add Potted plant',exact:true});
+    const add=await screen(room.x+8.5,room.y+2.5),canvas=page.locator('.erhq-canvas canvas'),box=await canvas.boundingBox();
+    await plant.dragTo(canvas,{targetPosition:{x:add.x-box.x,y:add.y-box.y}});
+    await expect.poll(async()=>Object.keys((await snapshot()).layout.building.design.items).length).toBe(1);
+    result.checks.push('dragging a visual furniture card into the game adds the real object, not a menu-only placeholder');
+    await studio.getByRole('button',{name:'↔ Move furniture',exact:true}).click();
+    await studio.locator('summary').click();
+    await studio.getByRole('button',{name:`Select ${desk.label} (${desk.id})`,exact:true}).click();
+    await page.keyboard.press('ArrowRight');
+    await expect(studio.getByRole('button',{name:'Place furniture',exact:true})).toBeEnabled();
+    await page.keyboard.press('Enter');
+    await expect.poll(async()=>(await snapshot()).layout.desks.find(d=>d.id===desk.desk_id).x).toBe(room.x+3);
+    result.checks.push('keyboard selection, arrow nudging and Enter save the same grouped furniture operation');
+    const invalid=await screen(room.x+.5,room.y+3);
+    const current=await screen(room.x+4.5,room.y+3);
+    const count=writes.length;
+    await page.mouse.move(current.x,current.y);await page.mouse.down();await page.mouse.move(invalid.x,invalid.y,{steps:10});await page.mouse.up();
+    await expect(studio.getByRole('status')).toContainText(/inside a room|architecture|overlap|doorway/);
+    expect(writes.length).toBe(count);
+    await page.keyboard.press('Escape');
+    await expect(studio).toBeVisible();
+    result.checks.push('invalid drops remain unsaved previews and Escape cancels without walking or exiting');
+    const saved=(await snapshot()).layout.building;
+    await studio.getByRole('button',{name:'Done furnishing',exact:true}).click();
+    await page.getByRole('button',{name:'Restart office',exact:true}).click();
+    await expect.poll(async()=>(await snapshot()).layout.building).toEqual(saved);
+    data=await snapshot();expect(data.layout.building.assignments).toEqual(assignments);
+    expect(before.layout.desks.map(d=>d.id).every(id=>data.layout.desks.some(d=>d.id===id))).toBe(true);
+    await overview();await page.screenshot({path:'dist/furnishing-office.png'});
+    result.checks.push('saved furniture/materials and all original desk IDs/owners survive an authority restart');
+    expect(result.errors).toEqual([]);
+    console.log(JSON.stringify(result,null,2));
+    writeFileSync('dist/furnishing-preview-smoke.json',JSON.stringify(result,null,2)+'\n');
+}catch(error){
+    if(page){await page.screenshot({path:'dist/furnishing-smoke-failure.png'});console.error(await page.locator('.erhq-furnishing-studio').innerText().catch(()=>''));}
+    throw error;
+}finally{await browser.close();}

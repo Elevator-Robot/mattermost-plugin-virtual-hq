@@ -10,7 +10,7 @@ import (
 	"sort"
 )
 
-const Schema = 4
+const Schema = 5
 
 // Maximum bay envelope, not the footprint of every room. Catalog rooms fit
 // inside this stable attachment grid and the compiler aligns them to the hall.
@@ -139,6 +139,7 @@ type State struct {
 	NextTile    int                 `json:"next_tile"`
 	NextFloor   int                 `json:"next_floor"`
 	Foundation  []Foundation        `json:"foundation"`
+	Design      *Design             `json:"design,omitempty"`
 }
 
 func New(c Config) State {
@@ -409,6 +410,9 @@ func (s *State) RefreshFoundation() {
 }
 
 func (s State) Validate() error {
+	if err := s.Design.Validate(); err != nil {
+		return err
+	}
 	if s.Schema != Schema || s.Assignments == nil || s.Occupants == nil {
 		return errors.New("invalid building schema")
 	}

@@ -2,6 +2,8 @@ import Phaser from 'phaser';
 import type {GameAPI, Snapshot, StateEvent, SocialEvent, Player, GameHandlers, OfficeObject, Avatar, Selection, Point} from './types';
 import {VERSION} from './version';
 import {seatedPresentation} from './seating';
+import {FurnishingGame} from './furnishing-game';
+import {wallMaterial} from './furnishing-model';
 import {wallTiles, floorBounds, spineEnd, gridWall, colliders, canWalk, direction, approachPoint, interactionTarget, targetDistance, playerStepClear, SPEED, SKINS, SHIRTS, HAIRS, STATUS} from './world';
 
 type Actor = {root: Phaser.GameObjects.Container; sprite: Phaser.GameObjects.Sprite; label: Phaser.GameObjects.Text; dot: Phaser.GameObjects.Arc; shadow: Phaser.GameObjects.Ellipse; data: Player; moving: boolean};
@@ -18,6 +20,7 @@ export function createOfficeGame(host: HTMLElement, initial: Snapshot, handlers:
     let scene: OfficeScene;
     let paused = false, reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches, labels = true;
     let destroyed = false;
+    let furnisher:FurnishingGame;
     const keys = new Set<string>();
     const controller = new AbortController();
     const signal = controller.signal;
@@ -56,6 +59,7 @@ export function createOfficeGame(host: HTMLElement, initial: Snapshot, handlers:
         doors: Phaser.GameObjects.Rectangle[] = [];
         chairFronts = new Map<string,Phaser.GameObjects.Image>();
         chairBases = new Map<string,Phaser.GameObjects.Image>();
+        furnitureImages = new Map<string,Phaser.GameObjects.Image[]>();
         bubbles = new Map<string, Phaser.GameObjects.Container>();
         pending?: {selection: Selection; point: Point; at: Point; floor: string; layoutVersion: number; expires: number};
         interactive(target: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite | Phaser.GameObjects.Text, selection: Selection, label: string) {
@@ -66,6 +70,7 @@ export function createOfficeGame(host: HTMLElement, initial: Snapshot, handlers:
                 .on('pointerdown', (p: Phaser.Input.Pointer) => {hidePreview(); this.approach(selection,p);});
         }
         approach(selection: Selection, pointer: Phaser.Input.Pointer) {
+            if(furnisher?.active)return;
             if(!pointer.leftButtonDown() || keys.has(' ')) return;
             this.pending=undefined;
             const self=state.players.find(p=>p.user_id===state.self_id);
@@ -84,11 +89,13 @@ export function createOfficeGame(host: HTMLElement, initial: Snapshot, handlers:
             this.drawOffice();
             this.setState(state);
             this.focus();
+            furnisher=new FurnishingGame(this,()=>state,()=>this.floor,()=>this.furnitureImages,handlers);
             this.input.on('pointerdown', (p: Phaser.Input.Pointer, targets: unknown[]) => {
                 host.focus();
                 if (p.middleButtonDown() || p.rightButtonDown() || keys.has(' ')) {
                     this.dragging = true; this.fit = false; this.following = false; return;
                 }
+                if(furnisher.active){this.pending=undefined;control(0,0);furnisher.down(p);return;}
                 if (!targets.length) {
                     this.pending=undefined;
                     handlers.action({kind: 'walk', x: Math.floor(p.worldX / 32) + 0.5, y: Math.floor(p.worldY / 32) + 0.5});
@@ -100,9 +107,10 @@ export function createOfficeGame(host: HTMLElement, initial: Snapshot, handlers:
                     this.cameras.main.scrollX -= (p.x - p.prevPosition.x) / this.cameras.main.zoom;
                     this.cameras.main.scrollY -= (p.y - p.prevPosition.y) / this.cameras.main.zoom;
                 }
+                else if(furnisher.active)furnisher.movePointer(p);
             });
-            this.input.on('pointerup', () => {this.dragging = false;});
-            this.input.on('pointerupoutside', () => {this.dragging = false;});
+            this.input.on('pointerup', () => {this.dragging = false;furnisher.up();});
+            this.input.on('pointerupoutside', () => {this.dragging = false;furnisher.up(true);});
             this.input.mouse?.disableContextMenu();
             handlers.ready();
         }
@@ -125,6 +133,7 @@ export function createOfficeGame(host: HTMLElement, initial: Snapshot, handlers:
             this.doors = [];
             this.chairFronts.clear();
             this.chairBases.clear();
+            this.furnitureImages.clear();
             const put = <T extends Phaser.GameObjects.GameObject>(o: T) => {this.environment.add(o); return o;};
             // Keep actual flooring beneath every room, hallway and camera edge.
             // The viewport underlay also covers letterboxing and zoomed-out views.
@@ -142,7 +151,7 @@ export function createOfficeGame(host: HTMLElement, initial: Snapshot, handlers:
                 put(this.add.image(x * 32, y * 32, 'office', 'warm_light').setDisplaySize(w * 32, h * 32).setAlpha(alpha).setDepth(-5));
             };
             for (const r of l.rooms.filter((r) => r.floor === this.floor)) {
-                put(this.add.tileSprite(r.x * 32, r.y * 32, r.w * 32, r.h * 32, 'office', 'oak').setOrigin(0).setDepth(-9));
+                put(this.add.tileSprite(r.x * 32, r.y * 32, r.w * 32, r.h * 32, 'office', l.surfaces?.[r.id]?.floor||'oak').setOrigin(0).setDepth(-9));
                 const sideDoor=r.door==='left'||r.door==='right';
                 const doorX = (sideDoor?(r.door==='left'?r.x+0.5:r.x+r.w-0.5):r.x + Math.floor(r.w / 2) + 0.5) * 32;
                 const doorY = (sideDoor?r.y+Math.floor(r.h/2)+0.5:r.door === 'top' ? r.y + 0.5 : r.y + r.h - 0.5) * 32;
@@ -164,7 +173,20 @@ export function createOfficeGame(host: HTMLElement, initial: Snapshot, handlers:
                 }
             }
             for (const wall of wallTiles(l, this.floor,this.floorSize())) {
-                put(this.add.image(wall.x * 32, wall.y * 32, 'office', `wall_${wall.mask}`).setOrigin(0).setDepth(-1));
+                const material=wallMaterial(l,this.floor,wall.x,wall.y);
+                const key=material==='sage'?`wall_${wall.mask}`:`wall_${material}_${wall.mask}`;
+                put(this.add.image(wall.x * 32, wall.y * 32, 'office', key).setOrigin(0).setDepth(-1));
+                // A shared wall has two room-facing halves, so adjacent rooms
+                // retain independently chosen finishes without "last paint wins".
+                const adjacent=l.rooms.filter(r=>r.floor===this.floor&&wall.x>=r.x&&wall.x<r.x+r.w&&wall.y>=r.y&&wall.y<r.y+r.h);
+                if(adjacent.length>1)for(const r of adjacent){
+                    const m=l.surfaces?.[r.id]?.wall||'sage',k=m==='sage'?`wall_${wall.mask}`:`wall_${m}_${wall.mask}`;
+                    const face=put(this.add.image(wall.x*32,wall.y*32,'office',k).setOrigin(0).setDepth(-.99));
+                    if(wall.y===r.y)face.setCrop(0,16,32,16);
+                    else if(wall.y===r.y+r.h-1)face.setCrop(0,0,32,16);
+                    else if(wall.x===r.x)face.setCrop(16,0,16,32);
+                    else face.setCrop(0,0,16,32);
+                }
                 // Cast shadows on exposed edges, never at each vertical tile seam.
                 if (!(wall.mask&4)) put(this.add.rectangle(wall.x * 32, (wall.y+1) * 32, 32, 4, 0x263e35, 0.16).setOrigin(0).setDepth(-2));
                 if (!(wall.mask&2)) put(this.add.rectangle((wall.x+1) * 32, wall.y * 32, 4, 32, 0x263e35, 0.12).setOrigin(0).setDepth(-2));
@@ -178,6 +200,7 @@ export function createOfficeGame(host: HTMLElement, initial: Snapshot, handlers:
                 const image = put(this.add.image(o.x * 32, (o.y + o.h) * 32, 'office', frameName).setOrigin(0, 1)
                     .setDisplaySize(o.w * 32, ground || o.kind === 'wall' ? o.h * 32 : o.kind === 'window' ? 48 : frame.realHeight * (o.w * 32 / frame.realWidth))
                     .setDepth(ground ? -8 : (o.y + o.h) * 32 - 15));
+                this.furnitureImages.set(o.id,[image]);
                 if (o.label || o.seat) {
                     const desk = l.desks.find(d => o.id === `desk-${d.id}` || o.id === `chair-${d.id}`);
                     const owner = desk && state.players.find(p => p.desk_id === desk.id);
@@ -193,6 +216,7 @@ export function createOfficeGame(host: HTMLElement, initial: Snapshot, handlers:
                         .setOrigin(0,1).setDisplaySize(o.w*32,40*o.w)
                         .setDepth((o.y+o.h)*32-6*o.w));
                     this.chairFronts.set(o.id,front);
+                    this.furnitureImages.get(o.id)!.push(front);
                 }
                 if (o.kind === 'elevator') {
                     const scale = o.w * 32 / frame.realWidth;
@@ -222,6 +246,7 @@ export function createOfficeGame(host: HTMLElement, initial: Snapshot, handlers:
             this.cameras.main.setBounds(size.x*32,size.y*32,size.width * 32,size.height * 32);
             this.constrainCamera();
             if (this.fit) this.map();
+            furnisher?.changed();
         }
         texture(a: Avatar): string {
             const key = `avatar-${[a.skin,a.hair,a.hair_color,a.shirt,a.style,a.accessory].join('-')}`;
@@ -275,7 +300,7 @@ export function createOfficeGame(host: HTMLElement, initial: Snapshot, handlers:
                 a.sprite.setTexture(this.texture(p.avatar));
                 a.label.setText(p.user_id === state.self_id ? 'You' : p.name);
                 a.dot.setFillStyle(Phaser.Display.Color.HexStringToColor(STATUS[p.status] || STATUS.offline).color);
-                a.sprite.setAlpha(p.status === 'offline' ? 0.48 : 1);
+                a.sprite.setAlpha(furnisher?.active ? .5 : p.status === 'offline' ? 0.48 : 1);
                 a.data = p;
             }
             for (const [id, a] of this.actors) if (!state.players.some((p) => p.user_id === id && p.floor === this.floor)) {
@@ -464,9 +489,16 @@ export function createOfficeGame(host: HTMLElement, initial: Snapshot, handlers:
         const y = Number(keys.has('s') || keys.has('arrowdown')) - Number(keys.has('w') || keys.has('arrowup'));
         control(x, y);
     };
-    const control = (x: number, y: number) => {if((x || y) && scene) scene.pending=undefined; dx = Math.sign(x); dy = Math.sign(y); handlers.input(dx, dy);};
+    const control = (x: number, y: number) => {if(furnisher?.active){x=0;y=0;}if((x || y) && scene) scene.pending=undefined; dx = Math.sign(x); dy = Math.sign(y); handlers.input(dx, dy);};
     host.addEventListener('keydown', (e) => {
         const key = e.key.toLowerCase();
+        if(furnisher?.active&&['arrowup','arrowdown','arrowleft','arrowright','enter','escape'].includes(key)){
+            e.preventDefault();e.stopPropagation();
+            if(key==='enter')void furnisher.save();
+            else if(key==='escape')furnisher.cancel();
+            else furnisher.nudge({x:Number(key==='arrowright')-Number(key==='arrowleft'),y:Number(key==='arrowdown')-Number(key==='arrowup')});
+            return;
+        }
         if (['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright',' '].includes(key)) {
             e.preventDefault(); e.stopPropagation(); keys.add(key); refresh();
         }
@@ -477,6 +509,16 @@ export function createOfficeGame(host: HTMLElement, initial: Snapshot, handlers:
         e.preventDefault();
         scene?.zoom(e.deltaY < 0 ? 1.1 : 0.9, true);
     }, {passive: false, signal});
+    host.addEventListener('dragover',e=>{
+        if(!furnisher?.active||!e.dataTransfer?.types.includes('application/x-erhq-furniture'))return;
+        e.preventDefault();e.dataTransfer.dropEffect='copy';
+    },{signal});
+    host.addEventListener('drop',e=>{
+        if(!furnisher?.active)return;
+        const kind=e.dataTransfer?.getData('application/x-erhq-furniture');if(!kind)return;
+        e.preventDefault();furnisher.external(kind,e.clientX,e.clientY,host.getBoundingClientRect(),true);
+    },{signal});
+    host.addEventListener('pointercancel',()=>furnisher?.up(true),{signal});
     const observer = new ResizeObserver(() => {
         if (destroyed) return;
         game.scale.resize(host.clientWidth || 900, host.clientHeight || 600);
@@ -488,12 +530,21 @@ export function createOfficeGame(host: HTMLElement, initial: Snapshot, handlers:
         update(next) {if (scene) scene.setState(next); else state = {...state, ...next};},
         bubble(e) {scene?.bubble(e);}, control,
         cancelInteraction() {if(scene) scene.pending=undefined;},
+        furnish(tool) {if(scene&&tool){scene.pending=undefined;keys.clear();control(0,0);scene.following=false;hidePreview();}furnisher?.configure(tool);},
+        furnishingAction(action,id,point) {
+            if(action==='place')void furnisher?.save();
+            if(action==='cancel')furnisher?.cancel();
+            if(action==='select'&&id)furnisher?.choose(id);
+            if(action==='nudge'&&point)furnisher?.nudge(point);
+            if(action==='remove')void furnisher?.remove();
+        },
         zoom(amount) {scene?.zoom(amount);},
         map() {scene?.map();}, focus() {scene?.focus();}, elevator() {scene?.elevator();},
         options(motion, names) {reducedMotion = motion; labels = names;},
         pause(value) {paused = value; keys.clear(); control(0,0); if (value) {hidePreview(); game.loop.sleep();} else game.loop.wake();},
         destroy() {
             destroyed = true; controller.abort(); observer.disconnect();
+            furnisher?.destroy();
             hidePreview(); preview.remove();
             game.destroy(true);
             // Phaser normally waits for another frame; a hidden/sleeping tab may

@@ -114,6 +114,9 @@ System Console has a master **Enable Virtual HQ** switch. In the office,
   checks. Use reception for announcements, conference for a meeting channel,
   project for a project channel.
 - Persistent desk assignments; selecting an occupied desk swaps the two owners.
+- **Furnish office** provides in-world grouped furniture dragging and room finish
+  swatches. See [furnishing and decoration](FURNISHING.md); schema-5 data requires
+  a compatible rollback plan, not an older plugin binary.
 - Export and replace JSON layouts. Saving requires confirmation, optimistic
   version matching, bounded dimensions, valid object types, and reachable desks.
   Characters return to home positions after a layout change. Custom layouts turn
@@ -154,8 +157,8 @@ starter slot order is persisted so expansion/restarts cannot move those desks.
 No spare row is added merely to round out a membership count.
 Administrator-edited layouts are not automatically replaced: back up/export
 them and explicitly apply a compact plan if desired, retaining every assigned
-desk ID. Burgundy woven flooring uses room style `carpet`; older `oak`, `tile`,
-and `slate` materials remain supported.
+desk ID. Rooms default to oak flooring; explicitly choose per-room finishes in
+the furnishing studio. Older room-style metadata is retained for compatibility.
 
 ## Troubleshooting
 
